@@ -1,4 +1,5 @@
 import { useIsMobile } from '@/hooks/use-mobile';
+import { CREATE_ARTIFACT_TOOL } from '@/lib/ai/artifacts';
 import { cn } from '@/lib/utils';
 import { UseChatHelpers } from '@ai-sdk/react';
 import { UIMessage } from 'ai';
@@ -7,6 +8,7 @@ import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { memo } from 'react';
 import { AnimateText } from './AnimatedText';
+import ArtifactCard from './artifact-card';
 import { LoaderIcon } from './icons';
 import Markdown from './markdown';
 import MessageActions from './message-actions';
@@ -80,6 +82,19 @@ function Message({
                     <Markdown key={`message-part-${index}`}>
                       {part.text}
                     </Markdown>
+                  );
+                }
+
+                if (
+                  part.type === 'tool-invocation' &&
+                  part.toolInvocation.toolName === CREATE_ARTIFACT_TOOL
+                ) {
+                  return (
+                    <ArtifactCard
+                      key={part.toolInvocation.toolCallId}
+                      toolInvocation={part.toolInvocation}
+                      isLoading={isLoading}
+                    />
                   );
                 }
               })}

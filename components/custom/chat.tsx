@@ -1,13 +1,16 @@
 'use client';
 
+import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
+import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
 import { Message, useChat } from '@ai-sdk/react';
 import { Attachment } from 'ai';
 import { formatDistanceToNow } from 'date-fns';
 import { Upload } from 'lucide-react';
-import { DragEvent, useCallback, useEffect, useState } from 'react';
+import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import ChatHeader from './chat-header';
 import Messages from './messages';
@@ -29,20 +32,45 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     stop,
     reload,
     error,
+    data,
   } = useChat({
     id,
     initialMessages,
     maxSteps: 5,
     sendExtraMessageFields: true,
     generateId: generateRandomUUID,
+    // Batch rapid stream updates (chat text and artifact deltas) per frame.
+    experimental_throttle: 50,
   });
 
   const [uploadQueue, setUploadQueue] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
 
+  const artifactStore = useCreateArtifactStore();
+  const processedDataCount = useRef(0);
+
+  // Forward new artifact events from the data stream into the artifact store.
+  useEffect(() => {
+    if (!data) return;
+    if (data.length < processedDataCount.current) {
+      processedDataCount.current = 0;
+    }
+    const events = data
+      .slice(processedDataCount.current)
+      .filter(isArtifactStreamEvent);
+    processedDataCount.current = data.length;
+    artifactStore.applyEvents(events);
+  }, [data, artifactStore]);
+
+  const handleStop = useCallback(() => {
+    stop();
+    artifactStore.settleStreaming('stopped');
+  }, [stop, artifactStore]);
+
   useEffect(() => {
     if (error) {
+      artifactStore.settleStreaming('stopped');
       try {
         const parsedError = JSON.parse(error.message);
         if (parsedError.rateLimit) {
@@ -66,7 +94,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
         toast.error('An error occurred.');
       }
     }
-  }, [error]);
+  }, [error, artifactStore]);
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
@@ -119,46 +147,52 @@ export default function Chat({ id, initialMessages }: ChatProps) {
   );
 
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragEnter={() => setIsDragging(true)}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
-      className={'flex flex-col h-full w-full pb-4'}
-    >
-      <ChatHeader messages={messages} />
+    <ArtifactProvider store={artifactStore}>
+      <div className='flex h-dvh w-full'>
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragEnter={() => setIsDragging(true)}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          className='relative flex flex-col h-full flex-1 min-w-0 pb-4'
+        >
+          <ChatHeader messages={messages} />
 
-      <Messages
-        chatId={chatId}
-        append={append}
-        messages={messages}
-        status={status}
-        error={error}
-        reload={reload}
-      />
+          <Messages
+            chatId={chatId}
+            append={append}
+            messages={messages}
+            status={status}
+            error={error}
+            reload={reload}
+          />
 
-      <ChatInput
-        append={append}
-        inputValue={input}
-        setInput={setInput}
-        status={status}
-        attachments={attachments}
-        setAttachments={setAttachments}
-        stop={stop}
-        handleSubmit={handleSubmit}
-        uploadQueue={uploadQueue}
-        uploadFiles={uploadFiles}
-      />
+          <ChatInput
+            append={append}
+            inputValue={input}
+            setInput={setInput}
+            status={status}
+            attachments={attachments}
+            setAttachments={setAttachments}
+            stop={handleStop}
+            handleSubmit={handleSubmit}
+            uploadQueue={uploadQueue}
+            uploadFiles={uploadFiles}
+          />
 
-      {isDragging && (
-        <div className='absolute inset-0 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
-          <Upload className='size-8' />
-          Drop files here to add them to the chat
+          {isDragging && (
+            <div className='absolute inset-0 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
+              <Upload className='size-8' />
+              Drop files here to add them to the chat
+            </div>
+          )}
         </div>
-      )}
-    </div>
+
+        <ArtifactCanvas />
+      </div>
+    </ArtifactProvider>
   );
 }

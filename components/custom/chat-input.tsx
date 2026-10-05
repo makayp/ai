@@ -208,7 +208,7 @@ function ChatInput({
       </AnimatePresence>
       <div
         className={cn(
-          'flex flex-col gap-2 w-[calc(100dvw-32px)] sm:w-[calc(100dvw-70px)] max-w-3xl mx-auto z-50',
+          'flex flex-col gap-2 w-[calc(100%-32px)] sm:w-[calc(100%-70px)] max-w-3xl mx-auto z-50',
           {
             'bg-background': attachments.length > 0 || uploadQueue.length > 0,
           }

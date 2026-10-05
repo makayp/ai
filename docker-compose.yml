@@ -1,0 +1,10 @@
+# Local stand-in for Upstash: exposes a local Redis through the Upstash REST API.
+services:
+  redis-http:
+    image: hiett/serverless-redis-http:latest
+    ports:
+      - '8079:80'
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local_dev_token
+      SRH_CONNECTION_STRING: redis://host.docker.internal:6379

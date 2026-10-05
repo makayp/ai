@@ -38,7 +38,7 @@ function Messages({
     >
       {messages.length === 0 && <Overview chatId={chatId} append={append} />}
 
-      <div className='w-[calc(100dvw-32px)] max-w-3xl sm:w-[calc(100dvw-70px)] mx-auto'>
+      <div className='w-[calc(100%-32px)] max-w-3xl sm:w-[calc(100%-70px)] mx-auto'>
         {messages.map((message, index) => {
           const isLastMessage = messages.length - 1 === index;
           return (
