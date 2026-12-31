@@ -1,6 +1,6 @@
-import type { Effort } from '@/lib/ai/models';
+import type { Progress } from '@/lib/ai/progress';
 import type { ChatStatus, UIMessage } from 'ai';
-import Message, { ThinkingMessage } from './message';
+import Message, { ResponseProgress } from './message';
 import { memo } from 'react';
 import ChatError from './error';
 import { motion } from 'framer-motion';
@@ -9,7 +9,7 @@ import Overview from './overview';
 
 type MessagesProps = {
   chatId: string;
-  reasoning: Effort;
+  progress: Progress;
   append: (text: string) => Promise<void>;
   messages: Array<UIMessage>;
   status: ChatStatus;
@@ -19,7 +19,7 @@ type MessagesProps = {
 
 function Messages({
   messages,
-  reasoning,
+  progress,
   status,
   append,
   reload,
@@ -32,6 +32,8 @@ function Messages({
       status,
       shouldScrollToBottom: messages.length > 0,
     });
+
+  const pending = status === 'submitted' || status === 'streaming';
 
   return (
     <div
@@ -48,14 +50,18 @@ function Messages({
               key={message.id}
               message={message}
               reload={reload}
-              isLoading={status === 'streaming' && isLastMessage}
+              progress={pending && isLastMessage ? progress : undefined}
+              actionsEnabled={status === 'ready'}
               isLastMessage={isLastMessage}
               requiresScrollPadding={isMessageSent && isLastMessage}
             />
           );
         })}
-        {status === 'submitted' &&
-          messages[messages.length - 1]?.role === 'user' && <ThinkingMessage reasoning={reasoning !== 'none'} />}
+        {pending && messages.at(-1)?.role === 'user' && (
+          <div className='mt-10 min-h-[calc(100dvh-320px)]'>
+            <ResponseProgress progress={progress} />
+          </div>
+        )}
 
         {error && <ChatError reload={reload} />}
       </div>

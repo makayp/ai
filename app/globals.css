@@ -102,20 +102,3 @@ body {
     transform: translateY(-7px);
   }
 }
-
-.reasoning-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 4px #0003, 0 0 0 1px #0001;
-}
-.reasoning-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border: 0;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 4px #0003, 0 0 0 1px #0001;
-}

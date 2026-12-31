@@ -4,7 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 AIPro uses Vercel AI SDK 7 with OpenAI's Responses API and `gpt-6-luna`. Use Node.js 22 or later and install the pinned dependencies with `npm ci`.
 
-Use the lightbulb slider to choose Instant, Low (default), Medium or High. The selected effort applies to the next message, regeneration and any artifact it creates. The browser remembers the selection. Higher effort can increase latency and token use. An artifact uses a separate model call.
+Use the reasoning menu to choose Instant, Low (default), Medium or High. The selected effort applies to the next message, regeneration and any artifact it creates. The browser remembers the selection. Higher effort can increase latency and token use. An artifact uses a separate model call.
 
 ## Local chat history
 

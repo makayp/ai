@@ -17,6 +17,7 @@ export default function ReloadButton({
       <Button
         size='icon'
         variant='outline'
+        aria-label='Regenerate'
         onClick={() => onClick()}
         className={twMerge('text-gray-700', className)}
       >

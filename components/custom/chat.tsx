@@ -3,7 +3,8 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import { useReasoning } from './reasoning-slider';
+import type { Progress } from '@/lib/ai/progress';
+import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
 import { useChat } from '@ai-sdk/react';
@@ -26,6 +27,7 @@ type ChatProps = {
 export default function Chat({ id, initialMessages }: ChatProps) {
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [input, setInput] = useState('');
   const { messages, sendMessage, status, stop, regenerate, error } = useChat({
     id,
@@ -35,9 +37,21 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     onData: (part) => {
       if (part.type === 'data-artifact' && isArtifactStreamEvent(part.data)) {
         artifactStore.applyEvents([part.data]);
+        if (part.data.type === 'artifact-start') setProgress(null);
+      } else if (part.type === 'data-summary' && typeof part.data === 'string') {
+        const delta = part.data;
+        setProgress(previous => ({
+          phase: 'thinking',
+          summary: (previous?.summary ?? '') + delta,
+        }));
+      } else if (part.type === 'data-typing') {
+        setProgress(previous => ({ phase: 'typing', summary: previous?.summary ?? '' }));
       }
     },
-    onFinish: () => artifactStore.settleStreaming('stopped'),
+    onFinish: () => {
+      setProgress(null);
+      artifactStore.settleStreaming('stopped');
+    },
   });
 
   const submit = useCallback((text: string, files: Attachment[] = []) => {
@@ -161,7 +175,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           <Messages
             chatId={id}
             append={submit}
-            reasoning={effort}
+            progress={progress ?? { phase: effort === 'none' ? 'typing' : 'thinking', summary: '' }}
             messages={messages}
             status={status}
             error={error}

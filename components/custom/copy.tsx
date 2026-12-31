@@ -40,6 +40,7 @@ export default function Copy({
       <Button
         size='icon'
         variant={variant}
+        aria-label={isCopied ? 'Copied' : description || 'Copy'}
         onClick={copyToClipboard}
         className={twMerge('text-gray-700', className)}
       >

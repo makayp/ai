@@ -148,7 +148,7 @@ function CanvasPanel({
             {isStreaming ? (
               <>
                 <Loader2 className='size-3 animate-spin' />
-                <span className='animate-pulse'>Generating…</span>
+                <span className='animate-pulse'>Writing…</span>
               </>
             ) : artifact.status === 'stopped' ? (
               'Generation stopped'
@@ -200,7 +200,7 @@ function CanvasPanel({
             </Tooltip>
           )}
 
-          <Copy text={content} className='size-8' />
+          {!isStreaming && content && <Copy text={content} className='size-8' />}
 
           <Tooltip content='Download'>
             <Button

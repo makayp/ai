@@ -3,6 +3,7 @@
 import { useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
 import {
   ARTIFACT_KIND_LABELS,
+  ARTIFACT_KINDS,
   ArtifactStatus,
   ArtifactToolArgs,
   isArtifactResult,
@@ -38,8 +39,11 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
     (state) => state.activeId === toolCallId
   );
 
+  // Streaming tool inputs can contain partial enum values such as "doc".
+  const kind = result?.kind ?? live?.kind ?? args.kind;
+  if (!kind || !ARTIFACT_KINDS.includes(kind)) return null;
+
   const title = result?.title ?? live?.title ?? args.title ?? 'Untitled';
-  const kind = result?.kind ?? live?.kind ?? args.kind ?? 'document';
   const language = result?.language ?? live?.language ?? null;
 
   let status: ArtifactStatus;
@@ -52,7 +56,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
 
   const subtitle =
     status === 'streaming'
-      ? `Generating ${label.toLowerCase()}…`
+      ? `Writing ${label.toLowerCase()}…`
       : status === 'stopped'
       ? 'Generation stopped'
       : `${label}${language ? ` · ${language}` : ''} · ${

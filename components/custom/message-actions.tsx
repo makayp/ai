@@ -14,12 +14,14 @@ export default function MessageActions({
 }: MessageActionsProps) {
   return (
     <div className='flex items-center gap-2 w-fit rounded-lg mt-2 [&_svg]:size-[0.92rem]'>
-      <Copy
-        text={message}
-        description='Copy response'
-        variant='outline'
-        className='p-1 h-fit shadow-none'
-      />
+      {message.trim() && (
+        <Copy
+          text={message}
+          description='Copy response'
+          variant='outline'
+          className='p-1 h-fit shadow-none'
+        />
+      )}
 
       {showReload && (
         <ReloadButton onClick={reload} className='p-1 h-fit shadow-none' />

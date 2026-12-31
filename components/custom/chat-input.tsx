@@ -27,7 +27,7 @@ import { Textarea } from '../ui/textarea';
 import PreviewAttachment from './preview-attachment';
 import { cn } from '@/lib/utils';
 import Tooltip from './tooltip';
-import { ReasoningSlider } from './reasoning-slider';
+import { ReasoningMenu } from './reasoning-menu';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useScrollToBottom } from '@/hooks/use-scroll-to-bottom';
 import { draftKey } from '@/hooks/use-chat-history';
@@ -107,7 +107,7 @@ function ChatInput({
     const callback = (event: KeyboardEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('input, textarea, button, dialog, [contenteditable]')
+        event.target.closest('input, textarea, button, dialog, [role="menu"], [contenteditable]')
       ) return;
       if (
         textareaRef.current &&
@@ -263,7 +263,7 @@ function ChatInput({
             className='relative px-2.5 md:pl-4 w-full py-2'
             onClick={(e) => {
               if (
-                ['BUTTON', 'INPUT'].includes((e.target as HTMLElement).tagName)
+                (e.target as HTMLElement).closest('button, input, [role="menu"]')
               ) {
                 return;
               }
@@ -312,7 +312,7 @@ function ChatInput({
                 <Tooltip
                   content={
                     isLoading
-                      ? 'Generating...'
+                      ? 'Wait for the reply to finish'
                       : attachments.length >= MAX_ATTACHMENTS
                       ? 'Limit reached'
                       : 'Add files'
@@ -336,7 +336,7 @@ function ChatInput({
                   </Button>
                 </Tooltip>
 
-                <ReasoningSlider
+                <ReasoningMenu
                   effort={effort}
                   onChange={onEffortChange}
                   disabled={isLoading}
@@ -345,10 +345,10 @@ function ChatInput({
 
               <div>
                 {isLoading ? (
-                  <Tooltip content='Stop generating'>
+                  <Tooltip content='Stop response'>
                     <Button
                       type='button'
-                      aria-label='Stop generating'
+                      aria-label='Stop response'
                       size='icon'
                       className='size-8 rounded-full text-white'
                       onClick={(event) => {

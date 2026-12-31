@@ -1,12 +1,12 @@
 import { useIsMobile } from '@/hooks/use-mobile';
 import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
-import { UIMessage } from 'ai';
+import type { UIMessage } from 'ai';
+import ReactMarkdown from 'react-markdown';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
-import { memo } from 'react';
-import { AnimateText } from './AnimatedText';
+import type { Progress } from '@/lib/ai/progress';
+import { memo, useEffect, useRef } from 'react';
 import ArtifactCard from './artifact-card';
 import { LoaderIcon } from './icons';
 import Markdown from './markdown';
@@ -16,7 +16,8 @@ import PreviewAttachment from './preview-attachment';
 type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
-  isLoading: boolean;
+  progress?: Progress;
+  actionsEnabled: boolean;
   reload: () => Promise<void>;
   requiresScrollPadding?: boolean;
 };
@@ -24,11 +25,17 @@ type MessageProps = {
 function Message({
   message,
   isLastMessage,
-  isLoading,
+  progress,
+  actionsEnabled,
   reload,
   requiresScrollPadding,
 }: MessageProps) {
   const isMobile = useIsMobile();
+  const text = messageText(message);
+  const isLoading = !!progress;
+  const hasArtifact = message.parts.some(part =>
+    part.type === 'tool-createArtifact' && part.state === 'output-available'
+  );
   const files = message.parts.filter((part) => part.type === 'file');
 
   return (
@@ -70,8 +77,7 @@ function Message({
             'min-h-[calc(100dvh-320px)]': requiresScrollPadding,
           })}
         >
-          {isLoading && <StreamingMessage />}
-          {requiresScrollPadding && !isLoading && <ReadyMessage />}
+          {progress && <ResponseProgress progress={progress} />}
 
           <div className='flex flex-col w-full overflow-hidden'>
             <article className={'flex flex-col w-full overflow-hidden'}>
@@ -102,9 +108,9 @@ function Message({
                 'opacity-100': isMobile,
               })}
             >
-              {(!isLastMessage || !isLoading) && (
+              {actionsEnabled && (text.trim() || (isLastMessage && hasArtifact)) && (
                 <MessageActions
-                  message={messageText(message)}
+                  message={text}
                   showReload={isLastMessage}
                   reload={reload}
                 />
@@ -119,76 +125,37 @@ function Message({
 
 export default memo(Message);
 
-export const ThinkingMessage = ({ reasoning }: { reasoning: boolean }) => {
-  const role = 'assistant';
+export function ResponseProgress({ progress }: { progress: Progress }) {
+  const summary = useRef<HTMLDivElement>(null);
+  const thinking = progress.phase === 'thinking';
+
+  useEffect(() => {
+    const element = summary.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [progress.summary]);
 
   return (
-    <div
-      className='w-full mx-auto max-w-3xl mt-10 min-h-[calc(100dvh-320px)]'
-      data-role={role}
-    >
-      <div className='flex gap-3 md:gap-5'>
-        <div className='flex flex-col gap-2 w-full pt-px'>
-          <motion.div
-            initial={{ y: 5, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 2 }}
-            className='text-muted-foreground'
-          >
-            <p className='animate-pulse'>{reasoning ? 'Thinking…' : 'Generating…'}</p>
-          </motion.div>
-        </div>
+    <div className='mb-3 text-sm text-muted-foreground'>
+      <div role='status' className='flex items-center gap-2'>
+        <span className='motion-safe:animate-spin' aria-hidden><LoaderIcon /></span>
+        <span className='motion-safe:animate-pulse'>{thinking ? 'Thinking…' : 'Typing…'}</span>
       </div>
+      {progress.summary.trim() && (
+        <div
+          ref={summary}
+          role='region'
+          aria-label='Reasoning summary'
+          className='mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap break-words border-l-2 pl-3 text-sm leading-6'
+        >
+          <ReactMarkdown
+            allowedElements={['p', 'strong', 'em', 'code', 'br']}
+            unwrapDisallowed
+            className='space-y-1'
+          >
+            {progress.summary}
+          </ReactMarkdown>
+        </div>
+      )}
     </div>
   );
-};
-
-export const StreamingMessage = () => {
-  const role = 'assistant';
-
-  return (
-    <div className='w-full mx-auto max-w-3xl mb-2' data-role={role}>
-      <div className='flex gap-3 md:gap-5'>
-        <div className='flex flex-col gap-2 w-full pt-px'>
-          <motion.div
-            initial={{ y: 5, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className='text-muted-foreground flex items-center gap-2'
-          >
-            <span className='animate-spin'>
-              <LoaderIcon />
-            </span>
-            <p className='animate-pulse'>Generating</p>
-          </motion.div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const ReadyMessage = () => {
-  const readyMessage = 'AI generated response is ready!';
-
-  return (
-    <div className='w-full mx-auto max-w-3xl mb-2'>
-      <div className='flex gap-3 md:gap-5'>
-        <div className='flex flex-col gap-2 w-full pt-px'>
-          <motion.div
-            initial={{ y: 5, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className='text-muted-foreground flex items-center gap-2'
-          >
-            <span className='flex items-center gap-2'>
-              <Sparkles size={18} />
-            </span>
-            <p>
-              <AnimateText duration={1} staggerDelay={0.05}>
-                {readyMessage}
-              </AnimateText>
-            </p>
-          </motion.div>
-        </div>
-      </div>
-    </div>
-  );
-};
+}

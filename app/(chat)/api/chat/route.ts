@@ -14,6 +14,7 @@ import { artifactsPrompt, base } from '@/lib/ai/system-prompts';
 import { createArtifact } from '@/lib/ai/create-artifact';
 import { CREATE_ARTIFACT_TOOL } from '@/lib/ai/artifacts';
 import { DEFAULT_EFFORT, generationOptions, isEffort, MODEL_ID } from '@/lib/ai/models';
+import { reportProgress } from '@/lib/ai/progress';
 import { conversationContext } from '@/lib/ai/context';
 
 export const maxDuration = 300;
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
         messages,
         ...generationOptions(effort),
         stopWhen: isStepCount(5),
+        onChunk: reportProgress(writer, effort),
         abortSignal: req.signal,
         experimental_transform: smoothStream({ chunking: 'word' }),
         tools: {

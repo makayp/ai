@@ -14,6 +14,7 @@ import {
   ArtifactToolResult,
   cleanArtifactContent,
 } from './artifacts';
+import { reportProgress } from './progress';
 import { artifactSystemPrompt } from './system-prompts';
 
 type CreateArtifactOptions = {
@@ -78,6 +79,7 @@ export const createArtifact = ({ dataStream, model, history, effort }: CreateArt
         }),
         messages: history,
         ...generationOptions(effort, true),
+        onChunk: reportProgress(dataStream, effort),
         abortSignal,
         // Documents stream word-by-word like the chat; code streams per line
         // so long files are not artificially slowed down.
