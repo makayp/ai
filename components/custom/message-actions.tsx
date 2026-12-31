@@ -1,6 +1,5 @@
 import { formatDay, formatTime } from '@/lib/ai/message-time';
 import { cn } from '@/lib/utils';
-import { ImageActions } from './image-artifact';
 import Copy from './copy';
 import ReloadButton from './reload-button';
 
@@ -9,7 +8,6 @@ type MessageActionsProps = {
   date?: Date;
   user?: boolean;
   pinned?: boolean;
-  imageId?: string;
   reload?: () => Promise<void>;
 };
 
@@ -18,7 +16,6 @@ export default function MessageActions({
   date,
   user = false,
   pinned,
-  imageId,
   reload,
 }: MessageActionsProps) {
   return (
@@ -30,15 +27,6 @@ export default function MessageActions({
         user && 'justify-end'
       )}
     >
-      {date && (
-        <time
-          dateTime={date.toISOString()}
-          title={`${formatDay(date)} · ${formatTime(date)}`}
-          className={cn('whitespace-nowrap text-xs tabular-nums', user ? 'mr-1' : 'order-last ml-1')}
-        >
-          {formatTime(date)}
-        </time>
-      )}
       {message.trim() && (
         <Copy
           text={message}
@@ -46,10 +34,15 @@ export default function MessageActions({
           className='size-7 touch:size-11 text-muted-foreground'
         />
       )}
-      {imageId && <ImageActions id={imageId} inline />}
-      {reload && (
-        <ReloadButton onClick={reload}
-          className='order-last size-7 touch:size-11 text-muted-foreground opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 touch:opacity-100' />
+      {reload && <ReloadButton onClick={reload} className='size-7 touch:size-11 text-muted-foreground' />}
+      {date && (
+        <time
+          dateTime={date.toISOString()}
+          title={`${formatDay(date)} · ${formatTime(date)}`}
+          className={cn('whitespace-nowrap text-xs tabular-nums', user ? 'order-first mr-1' : 'ml-1')}
+        >
+          {formatTime(date)}
+        </time>
       )}
     </div>
   );

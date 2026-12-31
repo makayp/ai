@@ -2,6 +2,7 @@
 
 import { useArtifactStore } from '@/hooks/use-artifacts';
 import { imageArtifacts, type ImageArtifact } from '@/lib/ai/image-artifacts';
+import { useImageZoom } from '@/hooks/use-image-zoom';
 import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import {
@@ -9,7 +10,7 @@ import {
   Minus, Pencil, Plus, Scan,
 } from 'lucide-react';
 import {
-  createContext, type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState,
+  createContext, type ReactNode, useContext, useMemo, useState,
 } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
@@ -39,23 +40,26 @@ function useImage(id: string) {
   return { ...gallery, image, versions, index: versions.findIndex(item => item.id === id) };
 }
 
-export function InlineImage({ id }: { id: string }) {
+export function InlineImage({ id, actionsEnabled }: { id: string; actionsEnabled: boolean }) {
   const store = useArtifactStore();
   const { image } = useImage(id);
   if (!image) return null;
   return (
-    <button
-      type='button'
-      aria-label='Open image in canvas'
-      onClick={() => store.open(id, image)}
-      className='group/photo relative my-2 w-full max-w-md cursor-zoom-in overflow-hidden rounded-2xl border focus-visible:outline-offset-2'
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.content} alt={image.title} className='block h-auto w-full' />
-      <span className='absolute right-3 top-3 rounded-full bg-black/50 p-2 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-visible/photo:opacity-100 touch:opacity-100'>
-        <Maximize className='size-4' />
-      </span>
-    </button>
+    <figure className='group/photo relative my-2 w-full max-w-md'>
+      <button
+        type='button'
+        aria-label='Open image in canvas'
+        onClick={() => store.open(id, image)}
+        className='block w-full cursor-zoom-in overflow-hidden rounded-2xl border focus-visible:outline-offset-2'
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image.content} alt={image.title} className='block h-auto w-full' />
+        <span className='absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
+          <Maximize className='size-4' />
+        </span>
+      </button>
+      {actionsEnabled && <ImageActions id={id} inline />}
+    </figure>
   );
 }
 
@@ -74,7 +78,7 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
   const { image, busy, edit, index } = useImage(id);
   const [copied, setCopied] = useState(false);
   if (!image) return null;
-  const size = inline ? 'size-7 touch:size-11' : 'size-8 touch:size-11';
+  const size = cn('size-8 touch:size-11', inline && 'shrink-0 rounded-full text-white hover:bg-white/20 hover:text-white focus-visible:ring-white');
   const name = `aipro-image-v${index + 1}.${image.mediaType.split('/')[1]}`;
 
   async function copy(url: string) {
@@ -88,7 +92,15 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
     }
   }
 
-  return (
+  const editButton = (
+    <Tooltip content='Edit image'>
+      <Button type='button' variant='ghost' size='icon' className={size} aria-label='Edit image'
+        disabled={busy} onClick={() => edit(image)}>
+        <Pencil />
+      </Button>
+    </Tooltip>
+  );
+  const fileButtons = (
     <>
       <Tooltip content={copied ? 'Copied' : 'Copy image'}>
         <Button type='button' variant='ghost' size='icon' className={size}
@@ -101,45 +113,24 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
           <a href={image.content} download={name} aria-label='Download image'><Download /></a>
         </Button>
       </Tooltip>
-      <Tooltip content='Edit image'>
-        <Button type='button' variant='ghost' size='icon' className={size} aria-label='Edit image'
-          disabled={busy} onClick={() => edit(image)}>
-          <Pencil />
-        </Button>
-      </Tooltip>
     </>
+  );
+  if (!inline) return <>{fileButtons}{editButton}</>;
+
+  return (
+    <div className='group/tools absolute left-3 top-3 flex items-center overflow-hidden rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
+      {editButton}
+      <div className='flex max-w-0 overflow-hidden opacity-0 motion-safe:transition-[max-width,opacity] motion-safe:duration-200 group-hover/tools:max-w-24 group-hover/tools:opacity-100 group-focus-within/tools:max-w-24 group-focus-within/tools:opacity-100 touch:max-w-24 touch:opacity-100'>
+        {fileButtons}
+      </div>
+    </div>
   );
 }
 
 export function ImageView({ id }: { id: string }) {
   const store = useArtifactStore();
   const { image, versions, index } = useImage(id);
-  const viewport = useRef<HTMLDivElement>(null);
-  const drag = useRef({ x: 0, y: 0 });
-  const [natural, setNatural] = useState({ width: 0, height: 0 });
-  const [fit, setFit] = useState(1);
-  const [zoom, setZoom] = useState<number | null>(null);
-  const scale = zoom ?? fit;
-  const canPan = scale > fit;
-  const changeZoom = (factor: number) => setZoom(Math.min(5, Math.max(Math.min(fit, 0.1), scale * factor)));
-
-  useLayoutEffect(() => {
-    const el = viewport.current;
-    if (!el || !natural.width) return;
-    const measure = () => setFit(Math.max(0.01, Math.min(1,
-      (el.clientWidth - 40) / natural.width, (el.clientHeight - 40) / natural.height)));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [natural]);
-
-  useLayoutEffect(() => {
-    const el = viewport.current;
-    if (!el) return;
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
-  }, [scale]);
+  const { viewport, imageRef, handlers, width, scale, canPan, minScale, changeZoom, setZoom, onLoad } = useImageZoom();
 
   if (!image) return null;
   const go = (step: number) => {
@@ -154,20 +145,8 @@ export function ImageView({ id }: { id: string }) {
         tabIndex={0}
         role='region'
         aria-label='Image viewer'
-        className={cn('min-h-0 flex-1 overflow-auto overscroll-contain bg-zinc-100/70 outline-offset-[-3px] dark:bg-zinc-900',
-          canPan ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in')}
-        onDoubleClick={() => setZoom(canPan ? null : Math.max(1, fit * 2))}
-        onPointerDown={event => {
-          if (!canPan || event.pointerType === 'touch' || event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerMove={event => {
-          const el = event.currentTarget;
-          if (event.pointerType === 'touch' || !el.hasPointerCapture(event.pointerId)) return;
-          el.scrollBy(drag.current.x - event.clientX, drag.current.y - event.clientY);
-          drag.current = { x: event.clientX, y: event.clientY };
-        }}
+        className='min-h-0 flex-1 touch-none overflow-auto overscroll-contain bg-zinc-100/70 outline-offset-[-3px] dark:bg-zinc-900'
+        {...handlers}
       >
         <div className='grid size-full min-h-fit min-w-fit place-items-center p-5'>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -175,9 +154,10 @@ export function ImageView({ id }: { id: string }) {
             src={image.content}
             alt={image.title}
             draggable={false}
-            onLoad={({ currentTarget }) => setNatural({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
-            style={{ width: natural.width * scale }}
-            className='h-auto max-w-none select-none rounded-lg shadow-sm'
+            ref={imageRef}
+            onLoad={onLoad}
+            style={{ width }}
+            className={cn('h-auto max-w-none select-none rounded-lg shadow-sm', canPan ? 'cursor-zoom-out' : 'cursor-zoom-in')}
           />
         </div>
       </div>
@@ -194,7 +174,7 @@ export function ImageView({ id }: { id: string }) {
           </div>
         )}
         <div className='flex items-center'>
-          <Button aria-label='Zoom out' variant='ghost' size='icon' disabled={scale <= Math.min(fit, 0.1)} onClick={() => changeZoom(0.8)}><Minus /></Button>
+          <Button aria-label='Zoom out' variant='ghost' size='icon' disabled={scale <= minScale} onClick={() => changeZoom(0.8)}><Minus /></Button>
           <Tooltip content='Actual size'>
             <Button aria-label='Actual size' className='w-16 px-0 text-xs tabular-nums' variant='ghost' onClick={() => setZoom(1)}>
               {Math.round(scale * 100)}%

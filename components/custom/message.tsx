@@ -91,7 +91,7 @@ function Message({
                 <p role='status' className='py-3 text-sm text-muted-foreground motion-safe:animate-pulse'>Creating image…</p>
               )}
               {files.map((_, index) => (
-                <InlineImage key={index} id={imageId(message.id, index)} />
+                <InlineImage key={index} id={imageId(message.id, index)} actionsEnabled={actionsEnabled} />
               ))}
               {showInitialThinking && <ResponseProgress thinking summary='' />}
               {assistantDisplayParts(message.parts).map((part, index) => {
@@ -131,7 +131,6 @@ function Message({
                 message={text}
                 date={date}
                 pinned={isLastMessage}
-                imageId={files.length ? imageId(message.id) : undefined}
                 reload={isLastMessage && !imageReply && !files.length ? reload : undefined}
               />
             ) : (
