@@ -21,7 +21,7 @@ import { reportProgress } from '@/lib/ai/progress';
 import { failure } from '@/lib/ai/failures';
 import { nextReset } from '@/lib/ai/notices';
 import { conversationContext, userZone } from '@/lib/ai/context';
-import { imageTool, referenceImage, requestsImage } from '@/lib/ai/paid-tools';
+import { continuesImageRequest, imageTool, referenceImage, requestsImage } from '@/lib/ai/paid-tools';
 import { meterLuna, usageFor } from '@/lib/usage';
 import { messageText } from '@/lib/ai/messages';
 
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   const catalog = imageCatalog(validated.data);
   const prompt = messageText(last);
   const edit = (catalog.size > 0 || files.length > 0) && asksForEdit(prompt);
-  const wantsImage = requestsImage(prompt) || edit;
+  const wantsImage = requestsImage(prompt) || edit || continuesImageRequest(validated.data);
   const maxViewed = wantsImage ? 1 : 3 - files.length;
   const turn = () => createHash('sha256').update(JSON.stringify([
     body.id, body.trigger, effort, validated.data,
