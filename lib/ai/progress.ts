@@ -1,22 +1,37 @@
-import type { UIMessageStreamWriter } from 'ai';
+import type { UIMessage, UIMessageStreamWriter } from 'ai';
 import type { Effort } from './models';
 
-export type Progress = { phase: 'thinking' | 'typing'; summary: string };
+export type Progress = 'thinking' | 'typing';
 
-// OpenAI Responses reports public summary text through reasoning-delta. Forward
-// only this text, transiently, without storing provider metadata in chat history.
+export function reasoningSummary(message: UIMessage) {
+  return message.parts
+    .flatMap(part => part.type === 'data-summary' && typeof part.data === 'string' ? [part.data] : [])
+    .join('')
+    .trim();
+}
+
+// These parts are for display only. Do not resend them on later turns.
+export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
+  return messages.map(message => ({
+    ...message,
+    parts: message.parts.filter(part => part.type !== 'data-summary'),
+  }));
+}
+
+// Retain only the public summary text from OpenAI Responses. Each invocation
+// starts a new section so canvas summaries cannot overwrite the chat summary.
 export function reportProgress(writer: UIMessageStreamWriter, effort: Effort) {
   let lastSummaryId: string | undefined;
+  let started = false;
   let typing = false;
   return ({ chunk }: { chunk: { type: string; id?: string; text?: string } }) => {
     if (!chunk.text) return;
     if (chunk.type === 'reasoning-delta' && effort !== 'none') {
-      const separate = lastSummaryId && lastSummaryId !== chunk.id;
       writer.write({
         type: 'data-summary',
-        data: (separate ? '\n\n' : '') + chunk.text,
-        transient: true,
+        data: (!started || lastSummaryId !== chunk.id ? '\n\n' : '') + chunk.text,
       });
+      started = true;
       lastSummaryId = chunk.id;
       typing = false;
     } else if (chunk.type === 'text-delta' && !typing) {

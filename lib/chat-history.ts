@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import { reasoningSummary, withoutSummaries } from './ai/progress';
 import { messageText, restoreMessage } from './ai/messages';
 import { type Artifact } from './ai/artifacts';
 
@@ -105,7 +106,15 @@ export function snapshotMessages(
   messages: UIMessage[],
   artifacts: Record<string, Artifact> = {}
 ): UIMessage[] {
-  return messages.map((message) => ({
+  // Compact the streamed summary deltas to one part per saved reply.
+  const compact = messages.map((message) => {
+    const summary = reasoningSummary(message);
+    if (!summary) return message;
+    const [copy] = withoutSummaries([message]);
+    copy.parts.unshift({ type: 'data-summary', data: summary });
+    return copy;
+  });
+  return compact.map((message) => ({
     ...message,
     parts: message.parts.map((part) => {
       if (part.type !== 'tool-createArtifact' || part.state === 'output-available') return part;

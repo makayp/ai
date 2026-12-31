@@ -5,8 +5,9 @@ import type { UIMessage } from 'ai';
 import ReactMarkdown from 'react-markdown';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import type { Progress } from '@/lib/ai/progress';
-import { memo, useEffect, useRef } from 'react';
+import { reasoningSummary, type Progress } from '@/lib/ai/progress';
+import { ChevronDown, Brain } from 'lucide-react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import ArtifactCard from './artifact-card';
 import { LoaderIcon } from './icons';
 import Markdown from './markdown';
@@ -77,7 +78,11 @@ function Message({
             'min-h-[calc(100dvh-320px)]': requiresScrollPadding,
           })}
         >
-          {progress && <ResponseProgress progress={progress} />}
+          <ResponseProgress
+            key={isLoading ? 'streaming' : 'settled'}
+            progress={progress}
+            summary={reasoningSummary(message)}
+          />
 
           <div className='flex flex-col w-full overflow-hidden'>
             <article className={'flex flex-col w-full overflow-hidden'}>
@@ -125,36 +130,80 @@ function Message({
 
 export default memo(Message);
 
-export function ResponseProgress({ progress }: { progress: Progress }) {
-  const summary = useRef<HTMLDivElement>(null);
-  const thinking = progress.phase === 'thinking';
+export function ResponseProgress({
+  progress,
+  summary = '',
+}: {
+  progress?: Progress;
+  summary?: string;
+}) {
+  // The parent changes this component's key only on stream completion.
+  // Manual toggles survive incoming deltas, tool calls and the typing phase.
+  const [expanded, setExpanded] = useState(!!progress);
+  const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
 
   useEffect(() => {
-    const element = summary.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [progress.summary]);
+    const el = panel.current;
+    if (el && progress && expanded && follow.current) el.scrollTop = el.scrollHeight;
+  }, [summary, progress, expanded]);
+
+  if (!progress && !summary) return null;
+
+  const status = progress && (
+    <span role='status' className='flex items-center gap-2'>
+      <span className='motion-safe:animate-spin' aria-hidden><LoaderIcon /></span>
+      <span className='motion-safe:animate-pulse'>
+        {progress === 'thinking' ? 'Thinking…' : 'Typing…'}
+      </span>
+    </span>
+  );
 
   return (
     <div className='mb-3 text-sm text-muted-foreground'>
-      <div role='status' className='flex items-center gap-2'>
-        <span className='motion-safe:animate-spin' aria-hidden><LoaderIcon /></span>
-        <span className='motion-safe:animate-pulse'>{thinking ? 'Thinking…' : 'Typing…'}</span>
-      </div>
-      {progress.summary.trim() && (
-        <div
-          ref={summary}
-          role='region'
-          aria-label='Reasoning summary'
-          className='mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap break-words border-l-2 pl-3 text-sm leading-6'
-        >
-          <ReactMarkdown
-            allowedElements={['p', 'strong', 'em', 'code', 'br']}
-            unwrapDisallowed
-            className='space-y-1'
+      {!summary ? status : (
+        <>
+          <button
+            type='button'
+            aria-label='Reasoning summary'
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            className='flex min-h-8 items-center gap-2 rounded-md transition-colors hover:text-foreground focus-visible:outline-offset-4'
+            onClick={() => setExpanded(open => !open)}
           >
-            {progress.summary}
-          </ReactMarkdown>
-        </div>
+            {status ?? <><Brain className='size-4' aria-hidden />Reasoning summary</>}
+            <ChevronDown
+              aria-hidden
+              className={cn('size-3.5 motion-safe:transition-transform', !expanded && '-rotate-90')}
+            />
+          </button>
+          <div
+            ref={panel}
+            id={panelId}
+            role='region'
+            aria-label='Reasoning summary'
+            hidden={!expanded}
+            onScroll={event => {
+              const el = event.currentTarget;
+              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
+            }}
+            className={cn(
+              'mt-1 whitespace-pre-wrap break-words border-l-2 pl-3 text-sm leading-6',
+              progress && 'max-h-40 overflow-y-auto'
+            )}
+          >
+            {expanded && (
+              <ReactMarkdown
+                allowedElements={['p', 'strong', 'em', 'code', 'br']}
+                unwrapDisallowed
+                className='space-y-1'
+              >
+                {summary}
+              </ReactMarkdown>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

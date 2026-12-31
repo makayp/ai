@@ -3,12 +3,12 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import type { Progress } from '@/lib/ai/progress';
+import { withoutSummaries, type Progress } from '@/lib/ai/progress';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
 import { useChat } from '@ai-sdk/react';
-import type { UIMessage } from 'ai';
+import { DefaultChatTransport, type UIMessage } from 'ai';
 import type { Attachment } from '@/lib/ai/messages';
 import { formatDistanceToNow } from 'date-fns';
 import { Upload } from 'lucide-react';
@@ -18,6 +18,12 @@ import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import ChatHeader from './chat-header';
 import Messages from './messages';
+
+const transport = new DefaultChatTransport({
+  prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) => ({
+    body: { ...body, id, trigger, messageId, messages: withoutSummaries(messages) },
+  }),
+});
 
 type ChatProps = {
   id: string;
@@ -32,6 +38,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
   const { messages, sendMessage, status, stop, regenerate, error } = useChat({
     id,
     messages: initialMessages,
+    transport,
     generateId: generateRandomUUID,
     throttle: 50,
     onData: (part) => {
@@ -39,13 +46,9 @@ export default function Chat({ id, initialMessages }: ChatProps) {
         artifactStore.applyEvents([part.data]);
         if (part.data.type === 'artifact-start') setProgress(null);
       } else if (part.type === 'data-summary' && typeof part.data === 'string') {
-        const delta = part.data;
-        setProgress(previous => ({
-          phase: 'thinking',
-          summary: (previous?.summary ?? '') + delta,
-        }));
+        setProgress('thinking');
       } else if (part.type === 'data-typing') {
-        setProgress(previous => ({ phase: 'typing', summary: previous?.summary ?? '' }));
+        setProgress('typing');
       }
     },
     onFinish: () => {
@@ -175,7 +178,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           <Messages
             chatId={id}
             append={submit}
-            progress={progress ?? { phase: effort === 'none' ? 'typing' : 'thinking', summary: '' }}
+            progress={progress ?? (effort === 'none' ? 'typing' : 'thinking')}
             messages={messages}
             status={status}
             error={error}
