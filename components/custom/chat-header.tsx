@@ -1,6 +1,7 @@
 'use client';
 
 import type { Ref } from 'react';
+import Image from 'next/image';
 import { Plus } from 'lucide-react';
 import HeaderAction from './header-action';
 import { SidebarIcon } from './icons';
@@ -28,14 +29,15 @@ export default function ChatHeader({ onOpenHistory, artifactSlot }: {
             {storageError && <span className='absolute right-1 top-1 size-2 rounded-full bg-amber-500' />}
           </Button>
         )}
-        <h1 className='text-foreground/80 text-lg font-bold tracking-wider'>
-          AIPRO
+        <h1 className='flex items-center gap-[7px] text-lg font-bold tracking-[-0.03em] text-zinc-900'>
+          <Image src='/spark.svg' width={24} height={24} alt='' unoptimized />
+          AIPro
         </h1>
       </div>
 
       <div className='flex items-center gap-2'>
         <div ref={artifactSlot} className='empty:hidden' />
-        <HeaderAction label='New chat' className='bg-black text-white hover:bg-zinc-800' onClick={newChat}>
+        <HeaderAction label='New chat' className='bg-blue-600 text-white hover:bg-blue-700' onClick={newChat}>
           <Plus aria-hidden />
         </HeaderAction>
       </div>
