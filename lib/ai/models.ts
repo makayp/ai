@@ -11,7 +11,7 @@ export function isEffort(value: unknown): value is Effort {
 export function generationOptions(reasoningEffort: Effort, artifact = false) {
   const extra = { none: 0, low: 1024, medium: 3072, high: 6144 }[reasoningEffort];
   return {
-    maxOutputTokens: (artifact ? 16000 : 2000) + extra,
+    maxOutputTokens: (artifact ? 32_000 : 2_000) + extra,
     providerOptions: {
       openai: {
         reasoningEffort,

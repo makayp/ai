@@ -116,13 +116,15 @@ test('all four levels are bounded and apply to chat and artifact calls', () => {
   assert.equal(DEFAULT_EFFORT, 'low');
   assert.equal(MODEL_ID, 'gpt-6-luna');
   assert.deepEqual(EFFORTS, ['none','low','medium','high']);
+  const chatLimits = { none: 2_000, low: 3_024, medium: 5_072, high: 8_144 };
+  const artifactLimits = { none: 32_000, low: 33_024, medium: 35_072, high: 38_144 };
   for (const value of [null, true, 'max', 'xhigh', 0, '']) assert.equal(isEffort(value), false);
   for (const effort of EFFORTS) {
     assert.ok(isEffort(effort));
     for (const artifact of [true, false]) {
       const options = generationOptions(effort, artifact);
       assert.equal(options.providerOptions.openai.reasoningEffort, effort);
-      assert.ok(options.maxOutputTokens > 0 && options.maxOutputTokens <= 22144);
+      assert.equal(options.maxOutputTokens, (artifact ? artifactLimits : chatLimits)[effort]);
     }
   }
 });
