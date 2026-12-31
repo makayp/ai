@@ -1,5 +1,5 @@
 import type { ChatStatus } from 'ai';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useScrollToBottom } from './use-scroll-to-bottom';
 
 interface UseMessagesContainerProps {
@@ -18,18 +18,20 @@ export function useMessagesContainer({
 
   const [isMessageSent, setIsMessageSent] = useState(false);
 
-  useEffect(() => {
-    if (chatId && shouldScrollToBottom) {
-      scrollToBottom('instant');
+  useLayoutEffect(() => {
+    if (chatId && shouldScrollToBottom && containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
-  }, [chatId, scrollToBottom, shouldScrollToBottom]);
+  }, [chatId, containerRef, shouldScrollToBottom]);
 
-  useEffect(() => {
-    if (status === 'submitted') {
-      setIsMessageSent(true);
-      scrollToBottom();
-    }
-  }, [scrollToBottom, status]);
+  useLayoutEffect(() => {
+    if (status !== 'submitted') return;
+    setIsMessageSent(true);
+    // Anchor the user message before painting the initial thinking row.
+    // Scrolling to the end during streaming would move that row as it grows.
+    const questions = containerRef.current?.querySelectorAll('[data-chat-question]');
+    questions?.[questions.length - 1]?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [containerRef, status]);
 
   return {
     containerRef,

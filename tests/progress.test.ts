@@ -18,33 +18,65 @@ function recorder() {
   return { parts, writer };
 }
 
-test('only summary text is retained and typing is announced once per text phase', () => {
-  const {parts, writer} = recorder();
+const thinking = (data: boolean) => ({ type: 'data-thinking', data, transient: true });
+
+test('end of reasoning closes the summary before any answer text arrives', () => {
+  const { parts, writer } = recorder();
   const onChunk = reportProgress(writer, 'high');
-  for (const chunk of [
-    { type: 'reasoning-delta', id: 'a', text: 'Checking' },
-    { type: 'reasoning-delta', id: 'a', text: ' dates' },
-    { type: 'reasoning-delta', id: 'b', text: 'Comparing results' },
-    { type: 'text-delta', text: 'First' },
-    { type: 'text-delta', text: ' second' },
-  ]) onChunk({ chunk });
+  onChunk({ chunk: { type: 'reasoning-start', id: 'a' } });
+  onChunk({ chunk: { type: 'reasoning-delta', id: 'a', text: 'Checking' } });
+  onChunk({ chunk: { type: 'reasoning-delta', id: 'a', text: ' dates' } });
+  onChunk({ chunk: { type: 'reasoning-end', id: 'a' } });
   assert.deepEqual(parts, [
-    {type:'data-summary', data:'\n\nChecking'},
-    {type:'data-summary', data:' dates'},
-    {type:'data-summary', data:'\n\nComparing results'},
-    {type:'data-typing', data:true, transient:true},
+    thinking(true),
+    { type: 'data-summary', data: '\n\nChecking' },
+    { type: 'data-summary', data: ' dates' },
+    thinking(false),
   ]);
+  // Neither typing nor finishing the response resets the user's toggle.
+  for (const type of ['text-start', 'text-delta', 'text-end', 'finish-step', 'finish']) {
+    onChunk({ chunk: { type, text: 'Answer' } });
+  }
+  assert.equal(parts.length, 4);
   assert.equal(generationOptions('high').providerOptions.openai.reasoningSummary, 'auto');
 });
 
-test('Instant skips reasoning summaries and waits for actual text before emitting a typing event', () => {
-  const {parts, writer} = recorder();
+test('multiple reasoning sections open once each, even with missing boundary events', () => {
+  const { parts, writer } = recorder();
+  const onChunk = reportProgress(writer, 'medium');
+  for (const chunk of [
+    { type: 'reasoning-delta', id: 'a', text: 'Checking' },
+    { type: 'tool-input-start' },
+    { type: 'tool-call' },
+    { type: 'reasoning-delta', id: 'b', text: 'Comparing' },
+    { type: 'text-delta', text: 'Answer' },
+  ]) onChunk({ chunk });
+  assert.deepEqual(parts, [
+    thinking(true),
+    { type: 'data-summary', data: '\n\nChecking' },
+    thinking(false),
+    thinking(true),
+    { type: 'data-summary', data: '\n\nComparing' },
+    thinking(false),
+  ]);
+});
+
+test('text without a summary clears the initial placeholder exactly once', () => {
+  const { parts, writer } = recorder();
+  const onChunk = reportProgress(writer, 'low');
+  onChunk({chunk:{type:'text-start'}});
+  onChunk({chunk:{type:'text-delta', text:'Answer'}});
+  assert.deepEqual(parts, [thinking(false)]);
+});
+
+test('Instant shows neither thinking nor typing', () => {
+  const { parts, writer } = recorder();
   const onChunk = reportProgress(writer, 'none');
+  onChunk({chunk:{type:'reasoning-start'}});
   onChunk({chunk:{type:'reasoning-delta', text:'ignored'}});
-  onChunk({chunk:{type:'text-delta', text:''}});
-  assert.deepEqual(parts, []);
+  onChunk({chunk:{type:'reasoning-end'}});
   onChunk({chunk:{type:'text-delta', text:'Response'}});
-  assert.deepEqual(parts, [{type:'data-typing', data:true, transient:true}]);
+  assert.deepEqual(parts, []);
   assert.equal(generationOptions('none').providerOptions.openai.reasoningSummary, undefined);
 });
 

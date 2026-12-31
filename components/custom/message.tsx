@@ -5,11 +5,10 @@ import type { UIMessage } from 'ai';
 import ReactMarkdown from 'react-markdown';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { reasoningSummary, type Progress } from '@/lib/ai/progress';
+import { reasoningSummary } from '@/lib/ai/progress';
 import { ChevronDown, Brain } from 'lucide-react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import ArtifactCard from './artifact-card';
-import { LoaderIcon } from './icons';
 import Markdown from './markdown';
 import MessageActions from './message-actions';
 import PreviewAttachment from './preview-attachment';
@@ -17,7 +16,8 @@ import PreviewAttachment from './preview-attachment';
 type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
-  progress?: Progress;
+  thinking: boolean;
+  isLoading: boolean;
   actionsEnabled: boolean;
   reload: () => Promise<void>;
   requiresScrollPadding?: boolean;
@@ -26,14 +26,14 @@ type MessageProps = {
 function Message({
   message,
   isLastMessage,
-  progress,
+  isLoading,
+  thinking,
   actionsEnabled,
   reload,
   requiresScrollPadding,
 }: MessageProps) {
   const isMobile = useIsMobile();
   const text = messageText(message);
-  const isLoading = !!progress;
   const hasArtifact = message.parts.some(part =>
     part.type === 'tool-createArtifact' && part.state === 'output-available'
   );
@@ -41,11 +41,12 @@ function Message({
 
   return (
     <motion.div
-      initial={{ y: 5, opacity: 0 }}
+      initial={message.role === 'user' ? { y: 5, opacity: 0 } : false}
       animate={{ y: 0, opacity: 1 }}
       transition={isLoading ? { duration: 0 } : {}}
-      className='relative text-gray-900 w-full data-[role=user]:my-5 group/message mt-10'
+      className='relative text-gray-900 w-full data-[role=user]:my-5 group/message mt-10 scroll-mt-20'
       data-role={message.role}
+      data-chat-question={message.role === 'user' ? '' : undefined}
     >
       {message.role === 'user' && (
         <div
@@ -79,8 +80,8 @@ function Message({
           })}
         >
           <ResponseProgress
-            key={isLoading ? 'streaming' : 'settled'}
-            progress={progress}
+            key={thinking ? 'thinking' : 'summary'}
+            thinking={thinking}
             summary={reasoningSummary(message)}
           />
 
@@ -107,7 +108,7 @@ function Message({
               })}
             </article>
             <div
-              className={clsx('transition-all duration-200 mt-2', {
+              className={clsx('mt-2 min-h-7 transition-opacity duration-200', {
                 'opacity-0 focus-within:opacity-100 group-hover/message:opacity-100':
                   !isLastMessage,
                 'opacity-100': isMobile,
@@ -130,80 +131,75 @@ function Message({
 
 export default memo(Message);
 
-export function ResponseProgress({
-  progress,
-  summary = '',
+function ResponseProgress({
+  thinking,
+  summary,
 }: {
-  progress?: Progress;
-  summary?: string;
+  thinking: boolean;
+  summary: string;
 }) {
-  // The parent changes this component's key only on stream completion.
-  // Manual toggles survive incoming deltas, tool calls and the typing phase.
-  const [expanded, setExpanded] = useState(!!progress);
+  // The key follows reasoning boundaries only. New deltas and completion of
+  // the answer must not override a manual toggle.
+  const [expanded, setExpanded] = useState(thinking);
   const panelId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
 
   useEffect(() => {
     const el = panel.current;
-    if (el && progress && expanded && follow.current) el.scrollTop = el.scrollHeight;
-  }, [summary, progress, expanded]);
+    if (el && thinking && expanded && follow.current) el.scrollTop = el.scrollHeight;
+  }, [summary, thinking, expanded]);
 
-  if (!progress && !summary) return null;
-
-  const status = progress && (
-    <span role='status' className='flex items-center gap-2'>
-      <span className='motion-safe:animate-spin' aria-hidden><LoaderIcon /></span>
-      <span className='motion-safe:animate-pulse'>
-        {progress === 'thinking' ? 'Thinking…' : 'Typing…'}
-      </span>
-    </span>
-  );
+  if (!thinking && !summary) return null;
 
   return (
     <div className='mb-3 text-sm text-muted-foreground'>
-      {!summary ? status : (
-        <>
-          <button
-            type='button'
-            aria-label='Reasoning summary'
-            aria-expanded={expanded}
-            aria-controls={panelId}
-            className='flex min-h-8 items-center gap-2 rounded-md transition-colors hover:text-foreground focus-visible:outline-offset-4'
-            onClick={() => setExpanded(open => !open)}
-          >
-            {status ?? <><Brain className='size-4' aria-hidden />Reasoning summary</>}
-            <ChevronDown
-              aria-hidden
-              className={cn('size-3.5 motion-safe:transition-transform', !expanded && '-rotate-90')}
-            />
-          </button>
-          <div
-            ref={panel}
-            id={panelId}
-            role='region'
-            aria-label='Reasoning summary'
-            hidden={!expanded}
-            onScroll={event => {
-              const el = event.currentTarget;
-              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
-            }}
-            className={cn(
-              'mt-1 whitespace-pre-wrap break-words border-l-2 pl-3 text-sm leading-6',
-              progress && 'max-h-40 overflow-y-auto'
-            )}
-          >
-            {expanded && (
-              <ReactMarkdown
-                allowedElements={['p', 'strong', 'em', 'code', 'br']}
-                unwrapDisallowed
-                className='space-y-1'
-              >
-                {summary}
-              </ReactMarkdown>
-            )}
-          </div>
-        </>
+      <button
+        type='button'
+        disabled={!summary}
+        aria-label={summary ? 'Reasoning summary' : 'Thinking'}
+        aria-expanded={summary ? expanded : undefined}
+        aria-controls={summary ? panelId : undefined}
+        className='flex h-8 items-center gap-2 rounded-md transition-colors enabled:hover:text-foreground focus-visible:outline-offset-4'
+        onClick={() => setExpanded(open => !open)}
+      >
+        <Brain className='size-4' aria-hidden />
+        <span className={cn(thinking && 'motion-safe:animate-pulse')}>
+          {thinking ? 'Thinking…' : 'Reasoning summary'}
+        </span>
+        {summary && (
+          <ChevronDown
+            aria-hidden
+            className={cn('size-3.5 motion-safe:transition-transform', !expanded && '-rotate-90')}
+          />
+        )}
+      </button>
+      {summary && (
+        <div
+          ref={panel}
+          id={panelId}
+          role='region'
+          aria-label='Reasoning summary'
+          hidden={!expanded}
+          onScroll={event => {
+            const el = event.currentTarget;
+            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
+          }}
+          className={cn(
+            'mt-1 whitespace-pre-wrap break-words border-l-2 pl-3 text-sm leading-6',
+            thinking && 'max-h-40 overflow-y-auto'
+          )}
+        >
+          {expanded && (
+            <ReactMarkdown
+              allowedElements={['p', 'strong', 'em', 'code', 'br']}
+              unwrapDisallowed
+              className='space-y-1'
+            >
+              {summary}
+            </ReactMarkdown>
+          )}
+        </div>
       )}
     </div>
   );

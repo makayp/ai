@@ -1,15 +1,18 @@
-import type { Progress } from '@/lib/ai/progress';
 import type { ChatStatus, UIMessage } from 'ai';
-import Message, { ResponseProgress } from './message';
+import Message from './message';
 import { memo } from 'react';
 import ChatError from './error';
 import { motion } from 'framer-motion';
 import { useMessagesContainer } from '@/hooks/useMessageContainer';
 import Overview from './overview';
 
+// Render the same reply slot before the SDK supplies the first assistant part.
+// This placeholder never enters saved history or the API request.
+const emptyReply: UIMessage = { id: 'pending', role: 'assistant', parts: [] };
+
 type MessagesProps = {
   chatId: string;
-  progress: Progress;
+  thinking: boolean;
   append: (text: string) => Promise<void>;
   messages: Array<UIMessage>;
   status: ChatStatus;
@@ -19,7 +22,7 @@ type MessagesProps = {
 
 function Messages({
   messages,
-  progress,
+  thinking,
   status,
   append,
   reload,
@@ -35,34 +38,37 @@ function Messages({
 
   const pending = status === 'submitted' || status === 'streaming';
 
+  const rows = pending && messages.at(-1)?.role === 'user'
+    ? [...messages, emptyReply]
+    : messages;
+
   return (
     <div
       ref={containerRef}
-      className='w-full flex-1 flex flex-col pt-14 pb-12 -mb-5 overflow-y-auto'
+      className='w-full flex-1 flex flex-col pt-14 pb-12 -mb-5 overflow-y-auto [overflow-anchor:none] [scrollbar-gutter:stable]'
     >
       {messages.length === 0 && <Overview chatId={chatId} append={append} />}
 
       <div className='w-[calc(100%-32px)] max-w-3xl sm:w-[calc(100%-70px)] mx-auto'>
-        {messages.map((message, index) => {
-          const isLastMessage = messages.length - 1 === index;
+        {rows.map((message, index) => {
+          const isLastMessage = rows.length - 1 === index;
+          const previous = rows[index - 1];
+          const key = message.role === 'assistant' && previous?.role === 'user'
+            ? `reply-to-${previous.id}`
+            : message.id;
           return (
             <Message
-              key={message.id}
+              key={key}
               message={message}
               reload={reload}
-              progress={pending && isLastMessage ? progress : undefined}
+              isLoading={pending && isLastMessage}
+              thinking={pending && thinking && isLastMessage}
               actionsEnabled={status === 'ready'}
               isLastMessage={isLastMessage}
-              requiresScrollPadding={isMessageSent && isLastMessage}
+              requiresScrollPadding={(isMessageSent || pending) && isLastMessage}
             />
           );
         })}
-        {pending && messages.at(-1)?.role === 'user' && (
-          <div className='mt-10 min-h-[calc(100dvh-320px)]'>
-            <ResponseProgress progress={progress} />
-          </div>
-        )}
-
         {error && <ChatError reload={reload} />}
       </div>
       <motion.div

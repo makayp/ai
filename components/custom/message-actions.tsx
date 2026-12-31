@@ -13,7 +13,7 @@ export default function MessageActions({
   showReload,
 }: MessageActionsProps) {
   return (
-    <div className='flex items-center gap-2 w-fit rounded-lg mt-2 [&_svg]:size-[0.92rem]'>
+    <div className='flex items-center gap-2 w-fit rounded-lg [&_svg]:size-[0.92rem]'>
       {message.trim() && (
         <Copy
           text={message}

@@ -1,8 +1,6 @@
 import type { UIMessage, UIMessageStreamWriter } from 'ai';
 import type { Effort } from './models';
 
-export type Progress = 'thinking' | 'typing';
-
 export function reasoningSummary(message: UIMessage) {
   return message.parts
     .flatMap(part => part.type === 'data-summary' && typeof part.data === 'string' ? [part.data] : [])
@@ -23,20 +21,40 @@ export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
 export function reportProgress(writer: UIMessageStreamWriter, effort: Effort) {
   let lastSummaryId: string | undefined;
   let started = false;
-  let typing = false;
+  // Each model call may have several reasoning sections. A new section can
+  // start after a tool call, even though the assistant message is the same.
+  let thinking: boolean | undefined;
+  function setThinking(value: boolean) {
+    if (thinking === value) return;
+    thinking = value;
+    writer.write({ type: 'data-thinking', data: value, transient: true });
+  }
+
   return ({ chunk }: { chunk: { type: string; id?: string; text?: string } }) => {
-    if (!chunk.text) return;
-    if (chunk.type === 'reasoning-delta' && effort !== 'none') {
-      writer.write({
-        type: 'data-summary',
-        data: (!started || lastSummaryId !== chunk.id ? '\n\n' : '') + chunk.text,
-      });
-      started = true;
-      lastSummaryId = chunk.id;
-      typing = false;
-    } else if (chunk.type === 'text-delta' && !typing) {
-      writer.write({ type: 'data-typing', data: true, transient: true });
-      typing = true;
+    if (effort === 'none') return;
+    switch (chunk.type) {
+      case 'reasoning-start':
+        setThinking(true);
+        break;
+      case 'reasoning-delta':
+        if (!chunk.text) return;
+        setThinking(true);
+        writer.write({
+          type: 'data-summary',
+          data: (!started || lastSummaryId !== chunk.id ? '\n\n' : '') + chunk.text,
+        });
+        started = true;
+        lastSummaryId = chunk.id;
+        break;
+      case 'reasoning-end':
+      // Some responses skip an explicit end or have no reasoning at all.
+      case 'text-start':
+      case 'text-delta':
+      case 'tool-input-start':
+      case 'tool-call':
+      case 'finish-step':
+        setThinking(false);
+        break;
     }
   };
 }

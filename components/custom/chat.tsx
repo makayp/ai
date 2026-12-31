@@ -3,7 +3,7 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import { withoutSummaries, type Progress } from '@/lib/ai/progress';
+import { withoutSummaries } from '@/lib/ai/progress';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
@@ -33,7 +33,7 @@ type ChatProps = {
 export default function Chat({ id, initialMessages }: ChatProps) {
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [thinking, setThinking] = useState(false);
   const [input, setInput] = useState('');
   const { messages, sendMessage, status, stop, regenerate, error } = useChat({
     id,
@@ -44,20 +44,18 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     onData: (part) => {
       if (part.type === 'data-artifact' && isArtifactStreamEvent(part.data)) {
         artifactStore.applyEvents([part.data]);
-        if (part.data.type === 'artifact-start') setProgress(null);
-      } else if (part.type === 'data-summary' && typeof part.data === 'string') {
-        setProgress('thinking');
-      } else if (part.type === 'data-typing') {
-        setProgress('typing');
+      } else if (part.type === 'data-thinking' && typeof part.data === 'boolean') {
+        setThinking(part.data);
       }
     },
     onFinish: () => {
-      setProgress(null);
+      setThinking(false);
       artifactStore.settleStreaming('stopped');
     },
   });
 
   const submit = useCallback((text: string, files: Attachment[] = []) => {
+    setThinking(effort !== 'none');
     return sendMessage({
       text,
       files: files.map(({ name, contentType, url }) => ({
@@ -66,10 +64,10 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     }, { body: { reasoningEffort: effort } });
   }, [sendMessage, effort]);
 
-  const reload = useCallback(
-    () => regenerate({ body: { reasoningEffort: effort } }),
-    [regenerate, effort]
-  );
+  const reload = useCallback(() => {
+    setThinking(effort !== 'none');
+    return regenerate({ body: { reasoningEffort: effort } });
+  }, [regenerate, effort]);
 
   const [uploadQueue, setUploadQueue] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -178,7 +176,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           <Messages
             chatId={id}
             append={submit}
-            progress={progress ?? (effort === 'none' ? 'typing' : 'thinking')}
+            thinking={thinking}
             messages={messages}
             status={status}
             error={error}
