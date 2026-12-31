@@ -1,3 +1,16 @@
+export function ArtifactsIcon() {
+  return (
+    <svg aria-hidden='true' viewBox='0 0 24 24' fill='none' stroke='currentColor'
+      strokeWidth='1.85' strokeLinecap='round' strokeLinejoin='round'>
+      <rect x='3' y='3' width='7' height='7' rx='1.8' />
+      <rect x='3' y='14' width='7' height='7' rx='1.8' />
+      <rect x='14' y='14' width='7' height='7' rx='1.8' />
+      <path d='M17.6 1.5C18.2 5 19 5.8 22.5 6.4C19 7 18.2 7.8 17.6 11.3C17 7.8 16.2 7 12.7 6.4C16.2 5.8 17 5 17.6 1.5Z'
+        fill='currentColor' strokeWidth='0.75' />
+    </svg>
+  );
+}
+
 export function SidebarIcon({ expanded = false }: { expanded?: boolean }) {
   return (
     <svg

@@ -4,9 +4,10 @@ import { useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
 import { ARTIFACT_KIND_LABELS, artifactStopLabel, type Artifact } from '@/lib/ai/artifacts';
 import { chatArtifacts } from '@/lib/ai/chat-artifacts';
 import type { UIMessage } from 'ai';
-import { Check, Layers } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useMemo } from 'react';
-import { Button } from '../ui/button';
+import HeaderAction from './header-action';
+import { ArtifactsIcon } from './icons';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
@@ -43,11 +44,9 @@ export default function ArtifactMenu({ messages }: { messages: UIMessage[] }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant='ghost' aria-label='Artifacts' title='Artifacts'
-          className='size-9 rounded-full p-0 text-zinc-700 data-[state=open]:bg-muted touch:size-11 [@container(min-width:390px)]:w-auto [@container(min-width:390px)]:px-3'>
-          <Layers aria-hidden />
-          <span className='hidden [@container(min-width:390px)]:inline'>Artifacts</span>
-        </Button>
+        <HeaderAction label='Artifacts' variant='outline' className='border-zinc-300 text-zinc-800 data-[state=open]:bg-muted'>
+          <ArtifactsIcon />
+        </HeaderAction>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' sideOffset={8} collisionPadding={12}
         className='max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl p-1.5 shadow-lg'>

@@ -2,6 +2,7 @@
 
 import type { Ref } from 'react';
 import { Plus } from 'lucide-react';
+import HeaderAction from './header-action';
 import { SidebarIcon } from './icons';
 import { useChatHistory } from '@/hooks/use-chat-history';
 import { Button } from '../ui/button';
@@ -34,15 +35,9 @@ export default function ChatHeader({ onOpenHistory, artifactSlot }: {
 
       <div className='flex items-center gap-2'>
         <div ref={artifactSlot} className='empty:hidden' />
-        <Button
-          variant='outline'
-          className='rounded-full px-3 shadow-none touch:h-11'
-          onClick={newChat}
-          aria-label='New chat'
-        >
-          <Plus />
-          <span className='hidden [@container(min-width:280px)]:inline'>New chat</span>
-        </Button>
+        <HeaderAction label='New chat' className='bg-black text-white hover:bg-zinc-800' onClick={newChat}>
+          <Plus aria-hidden />
+        </HeaderAction>
       </div>
     </header>
   );
