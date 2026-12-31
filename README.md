@@ -16,7 +16,7 @@ When a tool fails, Luna gets a safe reason and a local retry time if known. Its 
 
 ## Image generation
 
-Ask Luna directly for an image or select **Create image** for a single request of up to 4,000 characters. Only explicit requests in the current message can expose the image tool. The language check is conservative and English-based. Use the button for other phrasing. Attach one reference image for an edit. Both paths use one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with no automatic retries.
+Ask Luna directly for an image or select **Create image** for a single request of up to 4,000 characters. Clear image requests include short subject changes immediately after a generated image, and confirmations of an image just discussed. The language check is conservative and English-based. Use the button for other phrasing. Attach one reference image for an edit. Both paths use one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with no automatic retries.
 
 New attachments stay in the browser until sent. The composer accepts up to three JPEG, PNG or WebP inputs of at most 5 MiB each and reduces large inputs to at most 1,600 pixels per side and 750 KB each. Requests over 4.3 MB are rejected locally. Paste images directly into the composer or choose **Add to chat** on an image to attach it without switching to image generation.
 
@@ -26,7 +26,7 @@ A lookup continues the same chat turn with a second HTTP request. Redis holds a 
 
 Generated images stay inline until selected. Hover over the pencil or focus it with the keyboard to show Add to chat, Copy and Download. Touch devices show all four controls. In the canvas, click the image to toggle zoom, drag to pan, or double-tap and pinch on touchscreens. **Edit image** attaches that version to the composer. Sending the edit generates a new version in the same chat. The version arrows switch between related images, including after a reload.
 
-On desktop, **Full screen** expands any canvas across the app. Press Escape to return to the split view. Website previews keep their state as the layout changes. On mobile the canvas already uses the full viewport.
+Add to chat and Edit image keep the canvas open and reveal the composer. On desktop, **Full screen** expands any canvas across the app. Press Escape to return to the split view. Website previews keep their state as the layout changes. On mobile the canvas already uses the full viewport.
 
 ## Local development without Redis
 

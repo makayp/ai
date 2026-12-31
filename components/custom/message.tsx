@@ -1,5 +1,5 @@
 import { imageId } from '@/lib/ai/image-artifacts';
-import { InlineImage } from './image-artifact';
+import { ImageLoadingFrame, InlineImage } from './image-artifact';
 import { messageDate } from '@/lib/ai/message-time';
 import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
@@ -72,7 +72,7 @@ function Message({
 
           <article
             data-role={message.role}
-            className={cn('max-w-full whitespace-pre-wrap break-words rounded-2xl bg-secondary px-4 py-3', files.length > 0 && 'mt-2')}
+            className={cn('max-w-full whitespace-pre-wrap break-words rounded-2xl bg-secondary px-4 py-3 text-[15px]', files.length > 0 && 'mt-2')}
           >
             {text}
           </article>
@@ -87,10 +87,10 @@ function Message({
           })}
         >
           <div className='group/message flex flex-col w-full'>
-            <article className='flex flex-col w-full overflow-hidden'>
+            <article className='flex flex-col w-full overflow-hidden [&_.markdown]:text-[15px] [&>.markdown:first-child>pre:first-child]:mt-3'>
               {isLoading && !files.length && ((imageReply && !text) || message.parts.some(part =>
                 part.type === 'tool-generateImage' && part.state === 'input-available')) && (
-                <p role='status' className='py-3 text-sm text-muted-foreground motion-safe:animate-pulse'>Creating image…</p>
+                <ImageLoadingFrame />
               )}
               {files.map((_, index) => (
                 <InlineImage key={index} id={imageId(message.id, index)} actionsEnabled={actionsEnabled} />

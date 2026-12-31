@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+.image-loading-glow {
+  background:
+    radial-gradient(ellipse at 30% 32%, rgb(147 197 253 / 32%), transparent 40%),
+    radial-gradient(ellipse at 70% 42%, rgb(196 181 253 / 30%), transparent 38%),
+    radial-gradient(ellipse at 48% 75%, rgb(253 186 166 / 28%), transparent 40%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .image-loading-glow {
+    animation: image-drift 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes image-drift {
+  from { transform: translate(-5%, 3%) rotate(-12deg); }
+  to { transform: translate(5%, -3%) rotate(38deg); }
+}
+
 .history-drawer::backdrop {
   background-color: rgb(0 0 0 / 14%);
 }

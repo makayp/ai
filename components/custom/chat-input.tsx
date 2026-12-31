@@ -69,7 +69,7 @@ function ChatInput({
 
   useEffect(() => {
     if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
-  }, [attachments]);
+  }, [attachments, imageMode]);
   const isMobile = useIsMobile();
   const initialDraft = useRef(draftKey(draftId));
 

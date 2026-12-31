@@ -14,7 +14,17 @@ type CodeProps = {
 };
 
 type RenderRows = NonNullable<SyntaxHighlighterProps['renderer']>;
+type Token = Parameters<RenderRows>[0]['rows'][number];
 const PAGE_SIZE = 24;
+
+// Block-level pages already separate lines when selecting text. Avoid a
+// second line break from Prism at the end of a highlighted page.
+function trimPageBreak(node: Token): Token {
+  if (typeof node.value === 'string') return { ...node, value: node.value.replace(/\r?\n$/, '') };
+  const last = node.children?.at(-1);
+  if (!last || !node.children) return node;
+  return { ...node, children: [...node.children.slice(0, -1), trimPageBreak(last)] };
+}
 
 // Keep all source text in the DOM for selection and browser search. Only
 // materialize the much larger tree of styled tokens for visible pages.
@@ -50,10 +60,12 @@ function pageRenderer(lines: string[], firstNumber?: number): RenderRows {
   return ({ rows, stylesheet, useInlineStyles }) => {
     const pages = [];
     for (let i = 0; i < rows.length; i += PAGE_SIZE) {
+      const page = rows.slice(i, i + PAGE_SIZE);
+      if (i + PAGE_SIZE < rows.length) page[PAGE_SIZE - 1] = trimPageBreak(page[PAGE_SIZE - 1]);
       pages.push(
         <CodePage
           key={i}
-          rows={rows.slice(i, i + PAGE_SIZE)}
+          rows={page}
           text={lines.slice(i, i + PAGE_SIZE).join('\n')}
           start={firstNumber === undefined ? undefined : firstNumber + i}
           stylesheet={stylesheet}
@@ -84,6 +96,7 @@ const CodeSection = memo(function CodeSection({
         margin: 0,
         padding: 0,
         background: 'transparent',
+        fontSize: '0.8125rem',
         lineHeight: '1.5rem',
         overflow: 'visible',
       }}

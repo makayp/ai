@@ -6,7 +6,7 @@ import { useImageZoom } from '@/hooks/use-image-zoom';
 import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import {
-  Check, ChevronLeft, ChevronRight, Copy, Download, Maximize,
+  Check, ChevronLeft, ChevronRight, Copy, Download, ImageIcon, Maximize,
   MessageSquarePlus, Minus, Pencil, Plus, Scan,
 } from 'lucide-react';
 import {
@@ -40,12 +40,29 @@ function useImage(id: string) {
   return { ...gallery, image, versions, index: versions.findIndex(item => item.id === id) };
 }
 
+const inlineFrame = 'relative my-2 w-full max-w-md';
+
+export function ImageLoadingFrame() {
+  return (
+    <div
+      role='status'
+      className={cn(inlineFrame, 'isolate grid aspect-square place-items-center overflow-hidden rounded-2xl border bg-muted/70')}
+    >
+      <div aria-hidden className='image-loading-glow absolute -inset-1/3 -z-10' />
+      <div className='flex flex-col items-center gap-3 text-sm font-medium text-foreground/65'>
+        <ImageIcon aria-hidden className='size-7' strokeWidth={1.5} />
+        Creating image…
+      </div>
+    </div>
+  );
+}
+
 export function InlineImage({ id, actionsEnabled }: { id: string; actionsEnabled: boolean }) {
   const store = useArtifactStore();
   const { image } = useImage(id);
   if (!image) return null;
   return (
-    <figure className='group/photo relative my-2 w-full max-w-md'>
+    <figure className={cn(inlineFrame, 'group/photo')}>
       <button
         type='button'
         aria-label='Open image in canvas'

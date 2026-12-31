@@ -9,7 +9,6 @@ import {
   getArtifactFilename,
 } from '@/lib/ai/artifacts';
 import { cn } from '@/lib/utils';
-import { AnimatePresence } from 'framer-motion';
 import { CodeXml, Download, Eye, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
 import {
   useCallback,
@@ -36,13 +35,16 @@ type View = 'preview' | 'code';
  * Content streams in live; HTML artifacts switch to a sandboxed iframe preview
  * as soon as generation completes.
  */
-export default function ArtifactCanvas() {
+export default function ArtifactCanvas({ expanded, setExpanded, composing }: {
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+  composing: boolean;
+}) {
   const store = useArtifactStore();
   const isMobile = useIsMobile();
   const artifact = useArtifactSelector((state) =>
     state.activeId ? state.artifacts[state.activeId] ?? null : null
   );
-  const [expanded, setExpanded] = useState(false);
   const isOpen = artifact !== null;
 
   useEffect(() => {
@@ -57,22 +59,22 @@ export default function ArtifactCanvas() {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, expanded, isMobile, store]);
+  }, [isOpen, expanded, isMobile, store, setExpanded]);
 
+  if (!artifact) return null;
   return (
-    <AnimatePresence initial={false}>
-      {artifact && (
-        <ResizableCanvas key='artifact-canvas' fullscreen={expanded || isMobile}>
-          <CanvasPanel
-            key={artifact.id}
-            artifact={artifact}
-            onClose={store.close}
-            expanded={expanded}
-            onToggle={isMobile ? undefined : () => setExpanded(value => !value)}
-          />
-        </ResizableCanvas>
-      )}
-    </AnimatePresence>
+    <ResizableCanvas
+      fullscreen={expanded || isMobile}
+      showComposer={isMobile && composing && artifact.kind === 'image'}
+    >
+      <CanvasPanel
+        key={artifact.id}
+        artifact={artifact}
+        onClose={store.close}
+        expanded={expanded}
+        onToggle={isMobile ? undefined : () => setExpanded(!expanded)}
+      />
+    </ResizableCanvas>
   );
 }
 
@@ -350,7 +352,7 @@ function CodeView({
     <div
       ref={ref}
       onScroll={onScroll}
-      className='h-full overflow-auto bg-neutral-50 px-4 py-5 text-[0.8125rem]'
+      className='h-full overflow-auto bg-neutral-50 px-4 py-5'
     >
       <HighlightedCode
         code={content}

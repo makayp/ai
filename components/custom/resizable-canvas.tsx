@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, useIsPresent } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useLayoutPreference } from '@/hooks/use-layout-preference';
 
@@ -8,8 +8,11 @@ const MIN_CHAT = 360;
 const MIN_CANVAS = 384;
 const DEFAULT_SHARE = 0.55;
 
-export default function ResizableCanvas({ children, fullscreen }: { children: ReactNode; fullscreen: boolean }) {
-  const present = useIsPresent();
+export default function ResizableCanvas({ children, fullscreen, showComposer }: {
+  children: ReactNode;
+  fullscreen: boolean;
+  showComposer: boolean;
+}) {
   const panel = useRef<HTMLElement>(null);
   const [available, setAvailable] = useState(MIN_CHAT + MIN_CANVAS);
   const [saved, save] = useLayoutPreference<number>('aipro:canvas-share', DEFAULT_SHARE);
@@ -20,8 +23,9 @@ export default function ResizableCanvas({ children, fullscreen }: { children: Re
   const width = clamp(share * available);
 
   useLayoutEffect(() => {
-    if (!fullscreen || !present) return;
-    const background = Array.from(document.querySelectorAll<HTMLElement>('[data-canvas-background]'));
+    if (!fullscreen) return;
+    const selector = showComposer ? '[data-canvas-background]' : '[data-canvas-background], [data-canvas-composer]';
+    const background = Array.from(document.querySelectorAll<HTMLElement>(selector));
     const previous = document.activeElement;
     background.forEach(el => { el.inert = true; });
     if (!panel.current?.contains(previous)) panel.current?.focus({ preventScroll: true });
@@ -29,7 +33,7 @@ export default function ResizableCanvas({ children, fullscreen }: { children: Re
       background.forEach(el => { el.inert = false; });
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
-  }, [fullscreen, present]);
+  }, [fullscreen, showComposer]);
 
   // The docked history takes space from the split without resizing the window.
   useLayoutEffect(() => {
@@ -47,13 +51,14 @@ export default function ResizableCanvas({ children, fullscreen }: { children: Re
       aria-label='Artifact canvas'
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
       tabIndex={-1}
       style={fullscreen ? undefined : { width }}
-      className={fullscreen
-        ? 'fixed inset-0 z-40 bg-background outline-none'
-        : 'relative col-start-2 row-start-1 h-full bg-background outline-none'}
+      className={showComposer
+        ? 'relative col-start-1 row-start-1 z-40 min-h-0 bg-background outline-none'
+        : fullscreen
+          ? 'fixed inset-0 z-40 bg-background outline-none'
+          : 'relative col-start-2 row-span-2 row-start-1 min-h-0 bg-background outline-none'}
     >
       <div
         role='separator'
