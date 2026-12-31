@@ -16,8 +16,7 @@ export type ArtifactStopReason = 'length' | 'content-filter' | 'interrupted';
 export function artifactStopLabel(reason?: ArtifactStopReason) {
   if (reason === 'length') return 'Output limit reached';
   if (reason === 'content-filter') return 'Content filtered';
-  if (reason === 'interrupted') return 'Generation interrupted';
-  return 'Generation stopped';
+  return 'Interrupted';
 }
 
 export type Artifact = {
