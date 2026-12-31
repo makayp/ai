@@ -2,7 +2,7 @@
 'use client';
 
 import { preprocessLaTeX } from '@/lib/utils';
-import { memo, useRef } from 'react';
+import { createContext, memo, useContext } from 'react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import rehypeSanitize from 'rehype-sanitize';
@@ -10,6 +10,8 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import CodeBlock from './code-block';
 import 'katex/dist/katex.min.css';
+
+const Streaming = createContext(false);
 
 const components: Partial<Components> = {
   table({ node, children, ...props }) {
@@ -19,14 +21,15 @@ const components: Partial<Components> = {
       </div>
     );
   },
-  code(props) {
+  code: function MarkdownCode(props) {
+    const streaming = useContext(Streaming);
     const { children, className } = props;
     const match = /language-(\w+)/.exec(className || '');
     const isBlockCode = !!match || !!children?.toString().includes('\n');
     const code = String(children).replace(/\n$/, '');
 
     if (isBlockCode) {
-      return <CodeBlock language={match?.[1]} codeString={code} />;
+      return <CodeBlock language={match?.[1]} codeString={code} streaming={streaming} />;
     }
 
     return (
@@ -52,12 +55,11 @@ const components: Partial<Components> = {
   },
 };
 
-function Markdown({ children }: { children: string }) {
+function Markdown({ children, streaming = false }: { children: string; streaming?: boolean }) {
   const parsedLatex = preprocessLaTeX(children);
-  const parentRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={parentRef}>
+    <Streaming.Provider value={streaming}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeSanitize, rehypeKatex]}
@@ -66,7 +68,7 @@ function Markdown({ children }: { children: string }) {
       >
         {parsedLatex}
       </ReactMarkdown>
-    </div>
+    </Streaming.Provider>
   );
 }
 

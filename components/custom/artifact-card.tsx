@@ -34,24 +34,28 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
       : undefined;
   const result = isArtifactResult(saved) ? saved : undefined;
 
-  const live = useArtifactSelector((state) => state.artifacts[toolCallId]);
+  // Only the canvas needs to subscribe to changes in the generated body.
+  const liveStatus = useArtifactSelector(state => state.artifacts[toolCallId]?.status);
+  const liveKind = useArtifactSelector(state => state.artifacts[toolCallId]?.kind);
+  const liveTitle = useArtifactSelector(state => state.artifacts[toolCallId]?.title);
+  const liveLanguage = useArtifactSelector(state => state.artifacts[toolCallId]?.language);
   const isActive = useArtifactSelector(
     (state) => state.activeId === toolCallId
   );
 
   // Streaming tool inputs can contain partial enum values such as "doc".
-  const kind = result?.kind ?? live?.kind ?? args.kind;
+  const kind = result?.kind ?? liveKind ?? args.kind;
   if (!kind || !ARTIFACT_KINDS.includes(kind)) return null;
 
-  const title = result?.title ?? live?.title ?? args.title ?? 'Untitled';
-  const language = result?.language ?? live?.language ?? null;
+  const title = result?.title ?? liveTitle ?? args.title ?? 'Untitled';
+  const language = result?.language ?? liveLanguage ?? null;
 
   let status: ArtifactStatus;
   if (result) status = result.status ?? 'complete';
-  else if (live) status = live.status;
+  else if (liveStatus) status = liveStatus;
   else status = isLoading ? 'streaming' : 'stopped';
 
-  const canOpen = !!live || !!result;
+  const canOpen = !!liveStatus || !!result;
   const label = ARTIFACT_KIND_LABELS[kind];
 
   const subtitle =

@@ -98,7 +98,7 @@ function Message({
 
                 if (part.type === 'text') {
                   return (
-                    <Markdown key={`message-part-${index}`}>
+                    <Markdown key={`message-part-${index}`} streaming={isLoading && part.state === 'streaming'}>
                       {part.text}
                     </Markdown>
                   );

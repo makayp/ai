@@ -12,16 +12,15 @@ import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CodeXml, Download, Eye, Loader2, RefreshCw, X } from 'lucide-react';
 import {
-  memo,
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneLight } from 'react-syntax-highlighter/dist/cjs/styles/prism';
+import HighlightedCode from './highlighted-code';
 import { Button } from '../ui/button';
 import ArtifactKindIcon from './artifact-kind-icon';
 import Copy from './copy';
@@ -294,7 +293,7 @@ function useStickToBottom(dependency: unknown, enabled: boolean) {
       element.scrollHeight - element.scrollTop - element.clientHeight < 64;
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (enabled && isPinned.current && element) {
       element.scrollTop = element.scrollHeight;
@@ -317,7 +316,7 @@ function DocumentView({
   return (
     <div ref={ref} onScroll={onScroll} className='h-full overflow-y-auto'>
       <div className='mx-auto max-w-3xl px-5 py-8 md:px-10'>
-        <Markdown>{deferredContent}</Markdown>
+        <Markdown streaming={isStreaming}>{deferredContent}</Markdown>
       </div>
     </div>
   );
@@ -332,50 +331,23 @@ function CodeView({
   language: string | null;
   isStreaming: boolean;
 }) {
-  // Highlighting large files on every chunk is expensive; deferring lets React
-  // skip intermediate renders and keeps the UI responsive while streaming.
-  const deferredContent = useDeferredValue(content);
-  const { ref, onScroll } = useStickToBottom(deferredContent, isStreaming);
+  const { ref, onScroll } = useStickToBottom(content, isStreaming);
 
   return (
     <div
       ref={ref}
       onScroll={onScroll}
-      className='h-full overflow-auto bg-neutral-50'
+      className='h-full overflow-auto bg-neutral-50 px-4 py-5 text-[0.8125rem]'
     >
-      <HighlightedCode code={deferredContent} language={language} />
+      <HighlightedCode
+        code={content}
+        language={language ?? undefined}
+        streaming={isStreaming}
+        numbered
+      />
     </div>
   );
 }
-
-const HighlightedCode = memo(function HighlightedCode({
-  code,
-  language,
-}: {
-  code: string;
-  language: string | null;
-}) {
-  return (
-    <SyntaxHighlighter
-      language={language ?? undefined}
-      style={oneLight}
-      PreTag='div'
-      showLineNumbers
-      customStyle={{
-        margin: 0,
-        padding: '1.25rem 1rem',
-        background: 'transparent',
-        fontSize: '0.8125rem',
-        lineHeight: '1.5rem',
-        minHeight: '100%',
-        overflow: 'visible',
-      }}
-      lineNumberStyle={{ minWidth: '2.5em', color: '#a1a1aa' }}
-    >
-      {code}
-    </SyntaxHighlighter>
-  );
-});
 
 /**
  * Sandboxed without `allow-same-origin`, so the generated page cannot reach

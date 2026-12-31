@@ -1,14 +1,14 @@
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import HighlightedCode from './highlighted-code';
 import Copy from './copy';
 import { memo } from 'react';
-import { oneLight } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 
 type CodeBoxProps = {
   codeString: string;
   language: string | undefined;
+  streaming: boolean;
 };
 
-function CodeBlock({ language, codeString }: CodeBoxProps) {
+function CodeBlock({ language, codeString, streaming }: CodeBoxProps) {
   return (
     <div className='relative bg-neutral-50 rounded-lg border border-gray-200 text-sm'>
       <div className='flex justify-between  items-center h-[40px] bg-neutral-100 py-3 pl-4 rounded-t-lg font-medium font-sans'>
@@ -16,15 +16,8 @@ function CodeBlock({ language, codeString }: CodeBoxProps) {
         <Copy text={codeString} className='text-gray-600' />
       </div>
 
-      <div className='overflow-x-auto not-prose'>
-        <SyntaxHighlighter
-          PreTag='div'
-          className='!bg-transparent !px-5 !py-5 !m-0 !leading-6'
-          language={language}
-          style={oneLight}
-        >
-          {codeString}
-        </SyntaxHighlighter>
+      <div className='overflow-x-auto p-5 not-prose'>
+        <HighlightedCode language={language} code={codeString} streaming={streaming} />
       </div>
     </div>
   );
