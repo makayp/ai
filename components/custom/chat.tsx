@@ -3,6 +3,7 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
+import { imageRequest } from '@/lib/ai/image-request';
 import { withoutSummaries } from '@/lib/ai/progress';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
@@ -20,9 +21,10 @@ import ChatHeader from './chat-header';
 import Messages from './messages';
 
 const transport = new DefaultChatTransport({
-  prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) => ({
-    body: { ...body, id, trigger, messageId, messages: withoutSummaries(messages) },
-  }),
+  prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) =>
+    imageRequest(messages.at(-1), trigger, body?.imageRequest) ?? {
+      body: { ...body, id, trigger, messageId, messages: withoutSummaries(messages) },
+    },
 });
 
 type ChatProps = {
@@ -49,14 +51,14 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
     onFinish: () => artifactStore.settleStreaming('stopped'),
   });
 
-  const submit = useCallback((text: string, files: Attachment[] = []) => {
+  const submit = useCallback((text: string, files: Attachment[] = [], generate = false) => {
     return sendMessage({
-      metadata: { createdAt: new Date().toISOString() },
+      metadata: { ...(generate && { imageRequest: true }), createdAt: new Date().toISOString() },
       text,
       files: files.map(({ name, contentType, url }) => ({
         type: 'file', filename: name, mediaType: contentType ?? 'image/jpeg', url,
       })),
-    }, { body: { reasoningEffort: effort } });
+    }, { body: { reasoningEffort: effort, imageRequest: generate } });
   }, [sendMessage, effort]);
 
   const reload = useCallback(() => {

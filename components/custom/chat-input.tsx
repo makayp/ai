@@ -6,6 +6,7 @@ import type { ChatStatus } from 'ai';
 import type { Effort } from '@/lib/ai/models';
 import type { Attachment } from '@/lib/ai/messages';
 import {
+  ImagePlus,
   ArrowDown,
   ArrowUpIcon,
   Plus,
@@ -40,7 +41,7 @@ type ChatInputProps = {
   stop: () => void;
   effort: Effort;
   onEffortChange: (effort: Effort) => void;
-  handleSubmit: (text: string, files: Attachment[]) => Promise<void>;
+  handleSubmit: (text: string, files: Attachment[], generate?: boolean) => Promise<void>;
   attachments: Array<Attachment>;
   setAttachments: Dispatch<SetStateAction<Array<Attachment>>>;
   uploadQueue: Array<string>;
@@ -65,6 +66,7 @@ function ChatInput({
   const formRef = useRef<HTMLFormElement>(null);
   const isLoading = status === 'streaming' || status === 'submitted';
 
+  const [imageMode, setImageMode] = React.useState(false);
   const isMobile = useIsMobile();
   const { isAtBottom, scrollToBottom } = useScrollToBottom();
   const initialDraft = useRef(draftKey(draftId));
@@ -171,7 +173,16 @@ function ChatInput({
 
   const submitForm = useCallback(() => {
     if (!inputValue.trim() || isLoading || uploadQueue.length) return;
-    void handleSubmit(inputValue, attachments);
+    if (imageMode && attachments.length) {
+      toast.error('Remove attachments to generate an image.');
+      return;
+    }
+    if (imageMode && inputValue.trim().length > 4000) {
+      toast.error('Use at most 4,000 characters for an image.');
+      return;
+    }
+    void handleSubmit(inputValue, attachments, imageMode);
+    setImageMode(false);
 
     setInput('');
     rememberDraft('');
@@ -183,6 +194,7 @@ function ChatInput({
   }, [
     attachments,
     handleSubmit,
+    imageMode,
     isLoading,
     uploadQueue.length,
     rememberDraft,
@@ -281,7 +293,7 @@ function ChatInput({
 
             <Textarea
               ref={textareaRef}
-              placeholder='Send a message...'
+              placeholder={imageMode ? 'Describe one image to generate…' : 'Send a message...'}
               value={inputValue}
               onChange={handleInputChange}
               className='min-h-0 max-h-[calc(30dvh)] overflow-auto resize-none text-base border-none bg-transparent p-0 pr-4 m-1 mb-4 focus-visible:ring-0 focus-visible:ring-offset-0'
@@ -325,7 +337,7 @@ function ChatInput({
                     variant='ghost'
                     className='size-8 rounded-full text-zinc-600 shadow-none disabled:pointer-events-auto'
                     disabled={
-                      isLoading || attachments.length >= MAX_ATTACHMENTS
+                      imageMode || isLoading || attachments.length >= MAX_ATTACHMENTS
                     }
                     onClick={(event) => {
                       event.preventDefault();
@@ -336,11 +348,28 @@ function ChatInput({
                   </Button>
                 </Tooltip>
 
-                <ReasoningMenu
-                  effort={effort}
-                  onChange={onEffortChange}
-                  disabled={isLoading}
-                />
+                <Tooltip content={imageMode ? 'Cancel image mode' : 'Create image'}>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    aria-label='Create image'
+                    aria-pressed={imageMode}
+                    disabled={isLoading || !!attachments.length || !!uploadQueue.length}
+                    className={cn('h-8 touch:h-11 rounded-full text-zinc-600', imageMode
+                      ? 'gap-1.5 bg-secondary px-3 text-xs text-foreground'
+                      : 'w-8 touch:w-11 p-0')}
+                    onClick={() => {
+                      setImageMode(!imageMode);
+                      textareaRef.current?.focus();
+                    }}
+                  >
+                    <ImagePlus />
+                    {imageMode && 'Create image ×'}
+                  </Button>
+                </Tooltip>
+                {!imageMode && (
+                  <ReasoningMenu effort={effort} onChange={onEffortChange} disabled={isLoading} />
+                )}
               </div>
 
               <div>
@@ -360,10 +389,10 @@ function ChatInput({
                     </Button>
                   </Tooltip>
                 ) : (
-                  <Tooltip content='Send message'>
+                  <Tooltip content={imageMode ? 'Generate image' : 'Send message'}>
                     <Button
                       type='button'
-                      aria-label='Send message'
+                      aria-label={imageMode ? 'Generate image' : 'Send message'}
                       size='icon'
                       className='size-8 rounded-full text-white'
                       onClick={(event) => {

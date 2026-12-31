@@ -47,6 +47,9 @@ export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
     ...message,
     parts: message.parts.filter(part =>
       part.type !== 'reasoning' && part.type !== 'data-summary'
+    ).map(part => message.role === 'assistant' && part.type === 'file'
+      ? { type: 'text' as const, text: '[Image generated and saved in the browser. Image content omitted.]' }
+      : part
     ),
   }));
 }

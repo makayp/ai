@@ -16,6 +16,7 @@ type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
   showInitialThinking: boolean;
+  imageReply: boolean;
   isLoading: boolean;
   actionsEnabled: boolean;
   reload: () => Promise<void>;
@@ -27,6 +28,7 @@ function Message({
   isLastMessage,
   isLoading,
   showInitialThinking,
+  imageReply,
   actionsEnabled,
   reload,
   requiresScrollPadding,
@@ -82,6 +84,18 @@ function Message({
         >
           <div className='group/message flex flex-col w-full'>
             <article className='flex flex-col w-full overflow-hidden'>
+              {imageReply && isLoading && !files.length && !text && (
+                <p role='status' className='py-3 text-sm text-muted-foreground motion-safe:animate-pulse'>Creating image…</p>
+              )}
+              {files.map(file => file.url.startsWith('data:image/') && (
+                <figure key={file.mediaType} className='my-2 w-full max-w-md'>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={file.url} alt='Generated image' className='aspect-square w-full rounded-2xl border' />
+                  <a href={file.url} download='aipro-image.webp' className='inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline'>
+                    Download image
+                  </a>
+                </figure>
+              ))}
               {showInitialThinking && <ResponseProgress thinking summary='' />}
               {assistantDisplayParts(message.parts).map((part, index) => {
                 if (part.type === 'reasoning') {
@@ -115,11 +129,11 @@ function Message({
                 }
               })}
             </article>
-            {actionsEnabled && (text.trim() || hasArtifact) ? (
+            {actionsEnabled && (text.trim() || hasArtifact || files.length > 0) ? (
               <MessageActions
                 message={text}
                 date={date}
-                reload={isLastMessage ? reload : undefined}
+                reload={isLastMessage && !imageReply ? reload : undefined}
               />
             ) : (
               <div aria-hidden className='mt-0.5 h-8 touch:h-11' />

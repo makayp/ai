@@ -6,6 +6,12 @@ AIPro uses Vercel AI SDK 7 with OpenAI's Responses API and `gpt-6-luna`. Use Nod
 
 Use the reasoning menu to choose Instant, Low (default), Medium or High. The selected effort applies to the next message, regeneration and any artifact it creates. The browser remembers the selection. Higher effort can increase latency and token use. An artifact uses a separate model call.
 
+## Image generation
+
+Select **Create image** beside the attachment button and send a standalone text description of up to 4,000 characters. The selection resets after one submission. Only the prompt goes to the Images API. The server requests one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with automatic retries disabled. The image endpoint shares the existing API rate limits and requires access to this model on the configured OpenAI project.
+
+Generated images are downloadable and saved with local chat history. Later chat requests omit image bytes. Luna has no image generation tool.
+
 ## Local chat history
 
 AIPro saves conversations in IndexedDB in the current browser profile. Use the sidebar button beside AIPRO to search titles, reopen a conversation or delete it. History docks on desktop and opens as a drawer on narrower screens. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.

@@ -1,4 +1,5 @@
 import type { ChatStatus, UIMessage } from 'ai';
+import { isImageRequest } from '@/lib/ai/image-request';
 import Message from './message';
 import { Fragment, memo } from 'react';
 import { dayKey, formatDay, messageDate } from '@/lib/ai/message-time';
@@ -59,6 +60,7 @@ function Messages({
           const key = message.role === 'assistant' && previous?.role === 'user'
             ? `reply-to-${previous.id}`
             : message.id;
+          const imageReply = isImageRequest(previous);
           const date = messageDate(message);
           const day = date && dayKey(date);
           const showDate = day && day !== previousDay;
@@ -76,7 +78,8 @@ function Messages({
                 message={message}
                 reload={reload}
                 isLoading={pending && isLastMessage}
-                showInitialThinking={reasoningEnabled && pending && isLastMessage &&
+                imageReply={imageReply}
+                showInitialThinking={!imageReply && reasoningEnabled && pending && isLastMessage &&
                   message.parts.every(part => part.type === 'step-start')}
                 actionsEnabled={!isLastMessage || status === 'ready'}
                 isLastMessage={isLastMessage}
@@ -85,7 +88,9 @@ function Messages({
             </Fragment>
           );
         })}
-        {error && <ChatError reload={reload} />}
+        {error && (isImageRequest(messages.findLast(m => m.role === 'user'))
+          ? <p role='alert' className='text-center text-sm text-muted-foreground'>Image request failed. Select Create image to try again.</p>
+          : <ChatError reload={reload} />)}
       </div>
       <motion.div
         ref={endRef}
