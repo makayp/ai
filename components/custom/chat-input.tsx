@@ -71,7 +71,7 @@ function ChatInput({
   const isLoading = status === 'streaming' || status === 'submitted';
 
   useEffect(() => {
-    if (attachments[0]?.imageId) textareaRef.current?.focus();
+    if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
   }, [attachments]);
   const isMobile = useIsMobile();
   const { isAtBottom, scrollToBottom } = useScrollToBottom();
@@ -302,6 +302,13 @@ function ChatInput({
               placeholder={imageMode ? (attachments.length ? 'Describe the image edit…' : 'Describe one image to generate…') : 'Send a message...'}
               value={inputValue}
               onChange={handleInputChange}
+              onPaste={event => {
+                const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
+                if (!images.length) return;
+                if (isLoading) return;
+                event.preventDefault();
+                void uploadFiles(images);
+              }}
               className='min-h-0 max-h-[calc(30dvh)] overflow-auto resize-none text-base border-none bg-transparent p-0 pr-4 m-1 mb-4 focus-visible:ring-0 focus-visible:ring-offset-0'
               rows={1}
               autoFocus

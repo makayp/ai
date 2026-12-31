@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import {
   Check, ChevronLeft, ChevronRight, Copy, Download, Maximize,
-  Minus, Pencil, Plus, Scan,
+  MessageSquarePlus, Minus, Pencil, Plus, Scan,
 } from 'lucide-react';
 import {
   createContext, type ReactNode, useContext, useMemo, useState,
@@ -19,16 +19,16 @@ import Tooltip from './tooltip';
 type Gallery = {
   images: Map<string, ImageArtifact>;
   busy: boolean;
-  edit: (image: ImageArtifact) => void;
+  attach: (image: ImageArtifact, edit: boolean) => void;
 };
 
 const GalleryContext = createContext<Gallery | null>(null);
 
-export function ImageProvider({ messages, busy, edit, children }: Omit<Gallery, 'images'> & {
+export function ImageProvider({ messages, busy, attach, children }: Omit<Gallery, 'images'> & {
   messages: UIMessage[];
   children: ReactNode;
 }) {
-  const value = useMemo(() => ({ images: imageArtifacts(messages), busy, edit }), [messages, busy, edit]);
+  const value = useMemo(() => ({ images: imageArtifacts(messages), busy, attach }), [messages, busy, attach]);
   return <GalleryContext.Provider value={value}>{children}</GalleryContext.Provider>;
 }
 
@@ -75,7 +75,7 @@ async function pngBlob(url: string) {
 }
 
 export function ImageActions({ id, inline = false }: { id: string; inline?: boolean }) {
-  const { image, busy, edit, index } = useImage(id);
+  const { image, busy, attach, index } = useImage(id);
   const [copied, setCopied] = useState(false);
   if (!image) return null;
   const size = cn('size-8 touch:size-11', inline && 'shrink-0 rounded-full text-white hover:bg-white/20 hover:text-white focus-visible:ring-white');
@@ -95,13 +95,19 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
   const editButton = (
     <Tooltip content='Edit image'>
       <Button type='button' variant='ghost' size='icon' className={size} aria-label='Edit image'
-        disabled={busy} onClick={() => edit(image)}>
+        disabled={busy} onClick={() => attach(image, true)}>
         <Pencil />
       </Button>
     </Tooltip>
   );
   const fileButtons = (
     <>
+      <Tooltip content='Add to chat'>
+        <Button type='button' variant='ghost' size='icon' className={size} aria-label='Add to chat'
+          disabled={busy} onClick={() => attach(image, false)}>
+          <MessageSquarePlus />
+        </Button>
+      </Tooltip>
       <Tooltip content={copied ? 'Copied' : 'Copy image'}>
         <Button type='button' variant='ghost' size='icon' className={size}
           aria-label={copied ? 'Copied' : 'Copy image'} onClick={() => copy(image.content)}>
@@ -120,7 +126,7 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
   return (
     <div className='group/tools absolute left-3 top-3 flex items-center overflow-hidden rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
       {editButton}
-      <div className='flex max-w-0 overflow-hidden opacity-0 motion-safe:transition-[max-width,opacity] motion-safe:duration-200 group-hover/tools:max-w-24 group-hover/tools:opacity-100 group-focus-within/tools:max-w-24 group-focus-within/tools:opacity-100 touch:max-w-24 touch:opacity-100'>
+      <div className='flex max-w-0 overflow-hidden opacity-0 motion-safe:transition-[max-width,opacity] motion-safe:duration-200 group-hover/tools:max-w-36 group-hover/tools:opacity-100 group-focus-within/tools:max-w-36 group-focus-within/tools:opacity-100 touch:max-w-36 touch:opacity-100'>
         {fileButtons}
       </div>
     </div>

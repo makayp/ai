@@ -37,7 +37,7 @@ export function requestsImage(text: string) {
     /^(?:(?:can|could|would|will) you |please |i (?:want|need|would like) )*(?:generate|create|make|design|render|edit|modify|give me|show me)\b[^.!?\n]{0,90}\b(?:image|picture|photo|illustration|portrait|logo|poster|artwork|drawing|wallpaper|icon)\b/i.test(request);
 }
 
-export function imageTool(writer: UIMessageStreamWriter, reserve: Reserve, reference?: string, timeZone = 'UTC') {
+export function imageTool(writer: UIMessageStreamWriter, reserve: Reserve, reference?: string, timeZone = 'UTC', imageParentId?: string) {
   let attempted = false;
   return tool({
     description: 'Generate one image only for an explicit request in the latest user message.',
@@ -45,7 +45,8 @@ export function imageTool(writer: UIMessageStreamWriter, reserve: Reserve, refer
     execute: async ({ prompt }, { abortSignal }) => {
       if (attempted) return toolFailure('Image generation', 'already_requested');
       attempted = true;
-      return renderImage(writer, reserve, prompt, abortSignal, reference, timeZone);
+      const result = await renderImage(writer, reserve, prompt, abortSignal, reference, timeZone);
+      return result.available && imageParentId ? { ...result, imageParentId } : result;
     },
   });
 }

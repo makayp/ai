@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { imageCatalog, asksForEdit } from '@/lib/ai/image-history';
+import { viewImageTool, viewResult } from '@/lib/ai/view-image';
 import { searchTool } from '@/lib/ai/search';
 import {
   createUIMessageStream,
@@ -52,37 +55,77 @@ export async function POST(req: NextRequest) {
   const access = await usageFor(req).catch(() => null);
   if (!access) return NextResponse.json({ code: 'unavailable' }, { status: 503 });
   const { reserve, headers } = access;
-  const admission = await reserve(0, 'chat').catch(() => null);
-  if (!admission) return NextResponse.json({ code: 'unavailable' }, { status: 503, headers });
-  if (typeof admission !== 'function') {
-    return NextResponse.json({ code: admission, resetAt: nextReset(admission) }, { status: 429, headers });
+  const catalog = imageCatalog(validated.data);
+  const prompt = messageText(last);
+  const edit = (catalog.size > 0 || files.length > 0) && asksForEdit(prompt);
+  const wantsImage = requestsImage(prompt) || edit;
+  const maxViewed = wantsImage ? 1 : 3 - files.length;
+  const turn = () => createHash('sha256').update(JSON.stringify([
+    body.id, body.trigger, effort, validated.data,
+  ])).digest('hex');
+
+  let reference: string | undefined = files[0]?.url;
+  let imageParentId: string | undefined;
+  let unavailable = false;
+  if (body.view !== undefined) {
+    const parsed = viewResult.safeParse(body.view);
+    if (!parsed.success) return NextResponse.json({ code: 'invalid' }, { status: 400 });
+    const { ticket, images } = parsed.data;
+    const ids = await access.consumeView(turn(), ticket).catch(() => undefined);
+    if (!ids || ids.length !== images.length || ids.length > maxViewed || ids.some(id => !catalog.has(id))) {
+      return NextResponse.json({ code: 'invalid' }, { status: 400 });
+    }
+    unavailable = images.some(url => !url);
+    for (const [i, url] of images.entries()) {
+      const id = ids[i];
+      last.parts.push({ type: 'text', text: url ? `[viewImage returned ${id}]` : `[viewImage could not load ${id}. Ask for it again.]` });
+      if (url) last.parts.push({ type: 'file', mediaType: url.slice(5, url.indexOf(';')), url });
+    }
+    reference = images[0] ?? undefined;
+    imageParentId = catalog.get(ids[0])?.parent;
+  } else {
+    const admission = await reserve(0, 'chat').catch(() => null);
+    if (!admission) return NextResponse.json({ code: 'unavailable' }, { status: 503, headers });
+    if (typeof admission !== 'function') {
+      return NextResponse.json({ code: admission, resetAt: nextReset(admission) }, { status: 429, headers });
+    }
   }
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const model = wrapLanguageModel({ model: openai.responses(MODEL_ID), middleware: meterLuna(reserve) });
       const messages = await conversationContext(validated.data, timeZone);
+      const lookup = !body.view && catalog.size && maxViewed > 0 && !(wantsImage && files.length)
+        ? viewImageTool(writer, new Set(catalog.keys()), maxViewed, ids => access.issueView(turn(), ids))
+        : undefined;
+      const options = generationOptions(effort);
       const result = streamText({
         model,
         maxRetries: 0,
         instructions: orchestratorPrompt,
         messages,
-        ...generationOptions(effort),
-        stopWhen: isStepCount(5),
+        ...options,
+        providerOptions: { openai: { ...options.providerOptions.openai, parallelToolCalls: false } },
+        stopWhen: [isStepCount(5), () => lookup?.requested() ?? false],
         // A failed tool gets a final text-only step. Keep the same tool schemas
         // for prefix reuse and prevent a second paid attempt.
         prepareStep: ({ steps }) => {
           const failed = steps.at(-1)?.content.some(part => part.type === 'tool-error' ||
             (part.type === 'tool-result' && part.output && typeof part.output === 'object' &&
               'available' in part.output && part.output.available === false));
-          return failed || steps.length === 4 ? { toolChoice: 'none' } : {};
+          if (failed || unavailable || steps.length === 4) return { toolChoice: 'none' };
+          if (lookup && steps.length) {
+            return { activeTools: ['searchWeb', CREATE_ARTIFACT_TOOL] };
+          }
+          return {};
         },
         onChunk: reportProgress(writer, effort),
         abortSignal: req.signal,
         experimental_transform: smoothStream({ chunking: 'word' }),
         tools: {
           searchWeb: searchTool(reserve, undefined, timeZone),
-          ...(requestsImage(messageText(last)) && files.length <= 1 && body.trigger === 'submit-message'
-            ? { generateImage: imageTool(writer, reserve, files[0]?.url, timeZone) } : {}),
+          ...(lookup ? { viewImage: lookup.viewImage } : {}),
+          ...(wantsImage && (!edit || reference) && !unavailable && files.length <= 1 && body.trigger === 'submit-message'
+            ? { generateImage: imageTool(writer, reserve, reference, timeZone, imageParentId) } : {}),
           [CREATE_ARTIFACT_TOOL]: createArtifact({ dataStream: writer, model, history: messages, effort, timeZone }),
         },
         onError: () => {},

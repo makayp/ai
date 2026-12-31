@@ -15,6 +15,11 @@ export async function conversationContext(messages: UIMessage[], timeZone = 'UTC
   const history = messages.map(({ role, parts }, index) => {
     const content: UIMessage['parts'] = [];
     for (const part of parts) {
+      if (part.type === 'data-imageRef' && part.id) {
+        const source = role === 'assistant' ? 'Generated' : 'Uploaded';
+        const name = typeof part.data === 'string' && part.data ? ' ' + JSON.stringify(part.data) : '';
+        content.push({ type: 'text', text: `[${source} image ${part.id}${name}. Use viewImage to inspect.]` });
+      }
       if (part.type === 'text') content.push({ type: 'text', text: part.text });
       if (role === 'user' && part.type === 'file' && index === messages.length - 1) {
         content.push({ type: 'file', mediaType: part.mediaType, url: part.url, filename: part.filename });

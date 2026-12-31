@@ -14,8 +14,12 @@ export function imageArtifacts(messages: UIMessage[]) {
     if (!files.length) continue;
     const request = messages[i - 1];
     const meta = request?.role === 'user' ? request.metadata : undefined;
-    const parent = meta && typeof meta === 'object' && 'imageParentId' in meta &&
-      typeof meta.imageParentId === 'string' ? images.get(meta.imageParentId) : undefined;
+    const generation = message.parts.find(part => part.type === 'tool-generateImage');
+    const output = generation?.type === 'tool-generateImage' && generation.state === 'output-available'
+      ? generation.output : undefined;
+    const source = output && typeof output === 'object' && 'imageParentId' in output ? output : meta;
+    const parent = source && typeof source === 'object' && 'imageParentId' in source &&
+      typeof source.imageParentId === 'string' ? images.get(source.imageParentId) : undefined;
     const prompt = request?.role === 'user' ? messageText(request).trim() : '';
     const title = parent?.title ?? (prompt.replace(/\s+/g, ' ').slice(0, 80) || 'Generated image');
     files.forEach((file, index) => {

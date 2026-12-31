@@ -76,3 +76,19 @@ export async function restoreImages(messages: UIMessage[], images: Map<string, B
     cached.set(part, { key, blob });
   })));
 }
+
+// Resolve only the stored file selected by viewImage. Legacy Vercel uploads
+// are fetched by the browser from their original public attachment path.
+export async function readReference(part: ImagePart, signal?: AbortSignal) {
+  const url = part.url;
+  const local = /^data:image\/(png|jpeg|webp);base64,/i.test(url);
+  if (local && url.length <= 1_200_000) return url;
+  if (!local && !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/message-attachments\//i.test(url)) {
+    throw new Error('Unsupported image reference');
+  }
+  const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error' });
+  if (!response.ok) throw new Error('Missing image');
+  const blob = await response.blob();
+  if (!/^image\/(png|jpeg|webp)$/i.test(blob.type)) throw new Error('Invalid image');
+  return imageDataUrl(await prepareImage(new File([blob], 'reference', { type: blob.type })));
+}

@@ -18,9 +18,13 @@ When a tool fails, Luna gets a safe reason and a local retry time if known. Its 
 
 Ask Luna directly for an image or select **Create image** for a single request of up to 4,000 characters. Only explicit requests in the current message can expose the image tool. The language check is conservative and English-based. Use the button for other phrasing. Attach one reference image for an edit. Both paths use one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with no automatic retries.
 
-New attachments stay in the browser until sent. The composer accepts up to three JPEG, PNG or WebP inputs of at most 5 MiB each and reduces large inputs to at most 1,600 pixels per side and 750 KB each. Requests over 4.3 MB are rejected locally. The backend forwards current images to OpenAI for processing. Reattach an earlier image to use it again.
+New attachments stay in the browser until sent. The composer accepts up to three JPEG, PNG or WebP inputs of at most 5 MiB each and reduces large inputs to at most 1,600 pixels per side and 750 KB each. Requests over 4.3 MB are rejected locally. Paste images directly into the composer or choose **Add to chat** on an image to attach it without switching to image generation.
 
-Generated images stay inline until selected. Hover over the pencil to reveal copy and download, or focus it with the keyboard. Touch devices show all three controls. In the canvas, click the image to toggle zoom, drag to pan, or double-tap and pinch on touchscreens. **Edit image** attaches that version to the composer. Sending the edit generates a new version in the same chat. The version arrows switch between related images, including after a reload.
+Luna gets labels for earlier uploads and generated images in the open chat. When a question depends on them, `viewImage` asks the browser for selected images. Up to three images can be viewed together, including current attachments. An edit uses one reference. The selected bytes go to OpenAI for processing. If an older public attachment is unavailable, attach it again.
+
+A lookup continues the same chat turn with a second HTTP request. Redis holds a one-use ticket for up to two minutes with the requested IDs and a digest of the turn. Both calls count toward the middleware request limits and model spending, but the turn uses one daily chat allowance. Edits still use the image allowance.
+
+Generated images stay inline until selected. Hover over the pencil or focus it with the keyboard to show Add to chat, Copy and Download. Touch devices show all four controls. In the canvas, click the image to toggle zoom, drag to pan, or double-tap and pinch on touchscreens. **Edit image** attaches that version to the composer. Sending the edit generates a new version in the same chat. The version arrows switch between related images, including after a reload.
 
 On desktop, **Full screen** expands any canvas across the app. Press Escape to return to the split view. Website previews keep their state as the layout changes. On mobile the canvas already uses the full viewport.
 

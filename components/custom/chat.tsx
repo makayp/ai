@@ -3,6 +3,7 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
+import { readReference } from '@/lib/local-images';
 import { transport } from '@/lib/ai/chat-transport';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
@@ -67,23 +68,29 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
 
   const [imageMode, setImageMode] = useState(false);
-  const editImage = useCallback(async (image: ImageArtifact) => {
-    if (attachments.length || uploadQueue.length) {
-      toast.info('Remove the current attachment before editing another image.');
+  const attachImage = useCallback(async (image: ImageArtifact, edit: boolean) => {
+    if (uploadQueue.length || (edit && attachments.length) || attachments.length >= MAX_ATTACHMENTS) {
+      toast.info(edit ? 'Remove current attachments before editing an image.' : 'Finish or remove an attachment first.');
       return;
     }
-    const name = 'Image to edit.' + image.mediaType.split('/')[1];
-    let reference: Attachment = { name, url: image.content, contentType: image.mediaType };
-    if (image.content.length > 1_200_000) {
-      const blob = await (await fetch(image.content)).blob();
-      const resized = await localAttachment(new File([blob], name, { type: blob.type }));
-      if (!resized) return;
-      reference = resized;
+    if (attachments.some(file => file.imageId === image.id)) {
+      toast.info('This image is already attached.');
+      return;
     }
-    artifactStore.close();
-    setAttachments([{ ...reference, imageId: image.id }]);
-    setImageMode(true);
-  }, [artifactStore, attachments.length, uploadQueue.length]);
+    const name = (edit ? 'Image to edit.' : 'Chat image.') + image.mediaType.split('/')[1];
+    try {
+      setUploadQueue([name]);
+      const url = await readReference({ type: 'file', url: image.content, mediaType: image.mediaType });
+      const reference = { name, url, contentType: url.slice(5, url.indexOf(';')), imageId: image.id };
+      artifactStore.close();
+      setAttachments(previous => [...previous, reference].slice(0, MAX_ATTACHMENTS));
+      setImageMode(edit);
+    } catch {
+      toast.error('Could not attach this image. Try a smaller copy.');
+    } finally {
+      setUploadQueue([]);
+    }
+  }, [artifactStore, attachments, uploadQueue.length]);
 
   usePersistChat(id, messages, status === 'streaming', artifactStore, stop);
 
@@ -98,21 +105,22 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
-      if (files.length === 0) return;
+      if (!files.length || uploadQueue.length) return;
+      const limit = imageMode ? 1 : MAX_ATTACHMENTS;
 
       setUploadQueue(files.map((file) => file.name));
 
       try {
         const allowedFiles = await processFiles(files);
 
-        if (attachments.length + allowedFiles.length > MAX_ATTACHMENTS) {
+        if (attachments.length + allowedFiles.length > limit) {
           toast.error(
-            `You can only attach up to ${MAX_ATTACHMENTS} files at a time.`
+            imageMode ? 'Use one reference image at a time.' : `You can only attach up to ${MAX_ATTACHMENTS} files at a time.`
           );
         }
 
         const uploadPromises = allowedFiles
-          .slice(0, MAX_ATTACHMENTS - attachments.length)
+          .slice(0, limit - attachments.length)
           .map((file) => localAttachment(file));
         const uploadedAttachments = await Promise.all(uploadPromises);
         const successfullyUploadedAttachments = uploadedAttachments.filter(
@@ -125,7 +133,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
             ...successfullyUploadedAttachments,
           ];
 
-          return updatedAttachments.slice(0, MAX_ATTACHMENTS);
+          return updatedAttachments.slice(0, limit);
         });
       } catch (error) {
         console.error('Error attaching files!', error);
@@ -133,7 +141,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
         setUploadQueue([]);
       }
     },
-    [attachments.length]
+    [attachments.length, imageMode, uploadQueue.length]
   );
 
   const handleDrop = useCallback(
@@ -148,7 +156,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
 
   return (
     <ArtifactProvider store={artifactStore}>
-      <ImageProvider messages={messages} edit={editImage} busy={status === 'streaming' || status === 'submitted'}>
+      <ImageProvider messages={messages} attach={attachImage} busy={status === 'streaming' || status === 'submitted'}>
         <div className='flex h-dvh min-w-0 flex-1'>
           <div
             data-canvas-background

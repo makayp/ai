@@ -43,14 +43,19 @@ export function assistantDisplayParts(parts: UIMessage['parts']) {
 
 // Both the old data-summary and the new per-section parts are display only.
 export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
+  let number = 0;
   return messages.map((message, index) => ({
     ...message,
     parts: message.parts.filter(part =>
-      part.type !== 'reasoning' && part.type !== 'data-summary' && part.type !== 'tool-searchWeb' && part.type !== 'tool-generateImage'
-    ).map(part => part.type === 'file' && (message.role === 'assistant' || index !== messages.length - 1)
-      ? { type: 'text' as const, text: '[Earlier image omitted. Ask for it to be attached again if needed.]' }
-      : part
-    ),
+      !['reasoning', 'data-summary', 'tool-searchWeb', 'tool-generateImage', 'tool-viewImage'].includes(part.type)
+    ).map(part => {
+      if (part.type !== 'file' || (message.role === 'user' && index === messages.length - 1)) return part;
+      if (!part.mediaType.startsWith('image/')) return { type: 'text' as const, text: '[File omitted]' };
+      return {
+        type: 'data-imageRef' as const, id: 'img' + (++number),
+        data: message.role === 'user' ? part.filename?.slice(0, 100) ?? '' : '',
+      };
+    }),
   })).filter(message => message.role !== 'assistant' || message.parts.some(part => part.type !== 'step-start'));
 }
 

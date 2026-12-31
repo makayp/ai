@@ -79,7 +79,20 @@ export type Reserve = ReturnType<typeof ledger>;
 export async function usageFor(req: NextRequest) {
   const redis = Redis.fromEnv({ retry: false });
   const { user, ip, header } = await visitor(req, redis);
-  return { reserve: ledger(redis, user, ip), headers: { 'Set-Cookie': header } };
+  const key = (ticket: string) => prefix + 'view:' + user + ':' + ticket;
+  return {
+    reserve: ledger(redis, user, ip),
+    headers: { 'Set-Cookie': header },
+    async issueView(turn: string, ids: string[]) {
+      const ticket = randomUUID();
+      await redis.set(key(ticket), { turn, ids }, { ex: 120 });
+      return ticket;
+    },
+    async consumeView(turn: string, ticket: string) {
+      const record = await redis.getdel<{ turn: string; ids: string[] }>(key(ticket));
+      return record?.turn === turn ? record.ids : undefined;
+    },
+  };
 }
 
 // Luna standard pricing. Reserve the full context and output ceiling for each

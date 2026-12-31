@@ -132,7 +132,7 @@ export function snapshotMessages(
   return messages.map((message) => ({
     ...message,
     // Save Luna's cited answer without retaining provider search snippets.
-    parts: message.parts.filter(part => part.type !== 'tool-searchWeb').map((part) => {
+    parts: message.parts.filter(part => part.type !== 'tool-searchWeb' && part.type !== 'tool-viewImage').map((part) => {
       // A stored checkpoint is never a live stream. Keep each section where it
       // appeared, including sections between text and artifact parts.
       if (part.type === 'reasoning' && part.state === 'streaming') {
