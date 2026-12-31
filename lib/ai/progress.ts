@@ -1,6 +1,18 @@
 import type { UIMessage, UIMessageStreamWriter } from 'ai';
 import type { Effort } from './models';
 
+// Only complete, paragraph-leading bold headings can replace the live label.
+// A heading split across deltas keeps the previous title until the closing mark.
+export function summaryTitle(text: string) {
+  const headings = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]+)?(\*\*|__)([^\n]+?)\1/g;
+  let title = '';
+  for (const match of text.matchAll(headings)) {
+    const heading = match[2].trim().replace(/:$/, '').trim();
+    if (heading) title = heading;
+  }
+  return title;
+}
+
 // The leading summary opens while streaming. A summary that follows another
 // section, an answer or a tool stays compact, even if that tool is a canvas.
 export function isLeadingSummary(parts: UIMessage['parts'], index: number) {

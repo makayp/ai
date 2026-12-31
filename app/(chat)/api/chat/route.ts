@@ -60,7 +60,12 @@ export async function POST(req: NextRequest) {
         },
         onError: ({ error }) => streamError(error),
       });
-      writer.merge(result.toUIMessageStream({ sendReasoning: false, onError: streamError }));
+      writer.merge(result.toUIMessageStream({
+        sendReasoning: false,
+        onError: streamError,
+        messageMetadata: ({ part }) =>
+          part.type === 'start' ? { createdAt: new Date().toISOString() } : undefined,
+      }));
     },
     onError: streamError,
   });

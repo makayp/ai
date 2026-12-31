@@ -50,6 +50,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
 
   const submit = useCallback((text: string, files: Attachment[] = []) => {
     return sendMessage({
+      metadata: { createdAt: new Date().toISOString() },
       text,
       files: files.map(({ name, contentType, url }) => ({
         type: 'file', filename: name, mediaType: contentType ?? 'image/jpeg', url,

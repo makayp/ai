@@ -1,31 +1,46 @@
+import { formatDay, formatTime } from '@/lib/ai/message-time';
+import { cn } from '@/lib/utils';
 import Copy from './copy';
 import ReloadButton from './reload-button';
 
 type MessageActionsProps = {
   message: string;
-  showReload?: boolean;
-  reload: () => Promise<void>;
+  date?: Date;
+  user?: boolean;
+  reload?: () => Promise<void>;
 };
 
 export default function MessageActions({
   message,
+  date,
+  user = false,
   reload,
-  showReload,
 }: MessageActionsProps) {
   return (
-    <div className='flex items-center gap-2 w-fit rounded-lg [&_svg]:size-[0.92rem]'>
+    <div
+      className={cn(
+        'mt-0.5 flex h-8 items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity duration-150',
+        'group-hover/message:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+        user && 'justify-end'
+      )}
+    >
+      {date && (
+        <time
+          dateTime={date.toISOString()}
+          title={`${formatDay(date)} · ${formatTime(date)}`}
+          className={cn('whitespace-nowrap text-xs tabular-nums', user ? 'mr-1' : 'order-last ml-1')}
+        >
+          {formatTime(date)}
+        </time>
+      )}
       {message.trim() && (
         <Copy
           text={message}
-          description='Copy response'
-          variant='outline'
-          className='p-1 h-fit shadow-none'
+          description={user ? 'Copy message' : 'Copy response'}
+          className='size-7 text-muted-foreground'
         />
       )}
-
-      {showReload && (
-        <ReloadButton onClick={reload} className='p-1 h-fit shadow-none' />
-      )}
+      {reload && <ReloadButton onClick={reload} className='size-7 text-muted-foreground' />}
     </div>
   );
 }

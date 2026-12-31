@@ -1,11 +1,10 @@
-import { useIsMobile } from '@/hooks/use-mobile';
+import { messageDate } from '@/lib/ai/message-time';
 import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import ReactMarkdown from 'react-markdown';
-import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { isLeadingSummary } from '@/lib/ai/progress';
+import { isLeadingSummary, summaryTitle } from '@/lib/ai/progress';
 import { ChevronDown, Brain } from 'lucide-react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import ArtifactCard from './artifact-card';
@@ -32,7 +31,7 @@ function Message({
   reload,
   requiresScrollPadding,
 }: MessageProps) {
-  const isMobile = useIsMobile();
+  const date = messageDate(message);
   const text = messageText(message);
   const hasArtifact = message.parts.some(part =>
     part.type === 'tool-createArtifact' && part.state === 'output-available'
@@ -44,32 +43,34 @@ function Message({
       initial={message.role === 'user' ? { y: 5, opacity: 0 } : false}
       animate={{ y: 0, opacity: 1 }}
       transition={isLoading ? { duration: 0 } : {}}
-      className='relative text-gray-900 w-full data-[role=user]:my-5 group/message mt-10 scroll-mt-20'
+      className='relative w-full scroll-mt-28 text-gray-900 mt-1 data-[role=user]:mt-3'
       data-role={message.role}
       data-chat-question={message.role === 'user' ? '' : undefined}
     >
       {message.role === 'user' && (
         <div
           key={message.id}
-          className='overflow-hidden ml-auto max-w-[80%] w-fit'
+          className='group/message flex flex-col items-end ml-auto max-w-[80%] w-fit'
         >
           {files.length > 0 && (
-              <div className='flex flex-row justify-end gap-2'>
-                {files.map((attachment, index) => (
-                  <PreviewAttachment
-                    id={index}
-                    key={attachment.url}
-                    attachment={{ name: attachment.filename, contentType: attachment.mediaType, url: attachment.url }}
-                  />
-                ))}
-              </div>
-            )}
-
-          <article data-role={message.role}>
-            <div className='whitespace-pre-wrap bg-secondary rounded-2xl px-4 py-3 mt-4'>
-              {message.parts.map((part) => part.type === 'text' && part.text)}
+            <div className='flex max-w-full flex-wrap justify-end gap-2'>
+              {files.map((attachment, index) => (
+                <PreviewAttachment
+                  id={index}
+                  key={attachment.url}
+                  attachment={{ name: attachment.filename, contentType: attachment.mediaType, url: attachment.url }}
+                />
+              ))}
             </div>
+          )}
+
+          <article
+            data-role={message.role}
+            className={cn('max-w-full whitespace-pre-wrap break-words rounded-2xl bg-secondary px-4 py-3', files.length > 0 && 'mt-2')}
+          >
+            {text}
           </article>
+          <MessageActions user message={text} date={date} />
         </div>
       )}
 
@@ -79,7 +80,7 @@ function Message({
             'min-h-[calc(100dvh-320px)]': requiresScrollPadding,
           })}
         >
-          <div className='flex flex-col w-full overflow-hidden'>
+          <div className='group/message flex flex-col w-full'>
             <article className='flex flex-col w-full overflow-hidden'>
               {showInitialThinking && <ResponseProgress thinking summary='' />}
               {message.parts.map((part, index) => {
@@ -119,21 +120,15 @@ function Message({
                 }
               })}
             </article>
-            <div
-              className={clsx('mt-2 min-h-7 transition-opacity duration-200', {
-                'opacity-0 focus-within:opacity-100 group-hover/message:opacity-100':
-                  !isLastMessage,
-                'opacity-100': isMobile,
-              })}
-            >
-              {actionsEnabled && (text.trim() || (isLastMessage && hasArtifact)) && (
-                <MessageActions
-                  message={text}
-                  showReload={isLastMessage}
-                  reload={reload}
-                />
-              )}
-            </div>
+            {actionsEnabled && (text.trim() || hasArtifact) ? (
+              <MessageActions
+                message={text}
+                date={date}
+                reload={isLastMessage ? reload : undefined}
+              />
+            ) : (
+              <div aria-hidden className='mt-0.5 h-8' />
+            )}
           </div>
         </div>
       )}
@@ -164,6 +159,10 @@ function ResponseProgress({
   }, [summary, thinking, expanded]);
 
   if (!thinking && !summary) return null;
+  const title = summaryTitle(summary);
+  const label = title && (thinking || !expanded)
+    ? title
+    : thinking ? 'Thinking…' : 'Reasoning summary';
 
   return (
     <div className='mb-3 text-sm text-muted-foreground [&:not(:first-child)]:mt-3'>
@@ -171,19 +170,20 @@ function ResponseProgress({
         type='button'
         disabled={!summary}
         aria-label={summary ? 'Reasoning summary' : 'Thinking'}
+        title={title || undefined}
         aria-expanded={summary ? expanded : undefined}
         aria-controls={summary ? panelId : undefined}
-        className='flex h-8 items-center gap-2 rounded-md transition-colors enabled:hover:text-foreground focus-visible:outline-offset-4'
+        className='flex h-8 max-w-full items-center gap-2 rounded-md transition-colors enabled:hover:text-foreground focus-visible:outline-offset-4'
         onClick={() => setExpanded(open => !open)}
       >
-        <Brain className='size-4' aria-hidden />
-        <span className={cn(thinking && 'motion-safe:animate-pulse')}>
-          {thinking ? 'Thinking…' : 'Reasoning summary'}
+        <Brain className='size-4 shrink-0' aria-hidden />
+        <span className={cn('truncate', thinking && 'motion-safe:animate-pulse')}>
+          {label}
         </span>
         {summary && (
           <ChevronDown
             aria-hidden
-            className={cn('size-3.5 motion-safe:transition-transform', !expanded && '-rotate-90')}
+            className={cn('size-3.5 shrink-0 motion-safe:transition-transform', !expanded && '-rotate-90')}
           />
         )}
       </button>

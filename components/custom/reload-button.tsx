@@ -16,7 +16,7 @@ export default function ReloadButton({
     <Tooltip content='Regenerate'>
       <Button
         size='icon'
-        variant='outline'
+        variant='ghost'
         aria-label='Regenerate'
         onClick={() => onClick()}
         className={twMerge('text-gray-700', className)}

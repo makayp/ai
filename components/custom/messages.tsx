@@ -1,6 +1,7 @@
 import type { ChatStatus, UIMessage } from 'ai';
 import Message from './message';
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
+import { dayKey, formatDay, messageDate } from '@/lib/ai/message-time';
 import ChatError from './error';
 import { motion } from 'framer-motion';
 import { useMessagesContainer } from '@/hooks/useMessageContainer';
@@ -42,6 +43,8 @@ function Messages({
     ? [...messages, emptyReply]
     : messages;
 
+  let previousDay: string | undefined;
+
   return (
     <div
       ref={containerRef}
@@ -56,17 +59,30 @@ function Messages({
           const key = message.role === 'assistant' && previous?.role === 'user'
             ? `reply-to-${previous.id}`
             : message.id;
+          const date = messageDate(message);
+          const day = date && dayKey(date);
+          const showDate = day && day !== previousDay;
+          if (day) previousDay = day;
           return (
-            <Message
-              key={key}
-              message={message}
-              reload={reload}
-              isLoading={pending && isLastMessage}
-              showInitialThinking={reasoningEnabled && message === emptyReply}
-              actionsEnabled={status === 'ready'}
-              isLastMessage={isLastMessage}
-              requiresScrollPadding={(isMessageSent || pending) && isLastMessage}
-            />
+            <Fragment key={key}>
+              {date && showDate && (
+                <div className='flex items-center gap-4 pb-2 pt-5 text-xs text-muted-foreground'>
+                  <span className='h-px flex-1 bg-border/70' />
+                  <time dateTime={day}>{formatDay(date)}</time>
+                  <span className='h-px flex-1 bg-border/70' />
+                </div>
+              )}
+              <Message
+                message={message}
+                reload={reload}
+                isLoading={pending && isLastMessage}
+                showInitialThinking={reasoningEnabled && pending && isLastMessage &&
+                  message.parts.every(part => part.type === 'step-start')}
+                actionsEnabled={!isLastMessage || status === 'ready'}
+                isLastMessage={isLastMessage}
+                requiresScrollPadding={(isMessageSent || pending) && isLastMessage}
+              />
+            </Fragment>
           );
         })}
         {error && <ChatError reload={reload} />}
