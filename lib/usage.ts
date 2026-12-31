@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import type { LanguageModelMiddleware } from 'ai';
 
 type Resource = 'chat' | 'image' | 'search';
-const defaults = { chat: [30, 100, 500], image: [3, 8, 30], search: [5, 15, 50] };
+const defaults = { chat: [30, 100, 500], image: [3, 8, 30], search: [5, 15, 30] };
 const prefix = 'aipro:{usage}:';
 const cookie = 'aipro-visitor';
 
@@ -38,13 +38,13 @@ export async function visitor(req: NextRequest, redis: Redis) {
 // All checks and the debit share one Redis operation. Amounts are integer micro-USD.
 const reserveScript = `
 for i=1,#KEYS-1 do
-  if tonumber(redis.call('GET',KEYS[i]) or 0) >= tonumber(ARGV[i]) then return 0 end
+  if tonumber(redis.call('GET',KEYS[i]) or 0) >= tonumber(ARGV[i]) then return i == 4 and -1 or 0 end
 end
 local amount = tonumber(ARGV[#KEYS])
 if tonumber(redis.call('GET',KEYS[#KEYS]) or 0)+math.max(1,amount) > tonumber(ARGV[#KEYS+1]) then return -1 end
 for i=1,#KEYS-1 do
   redis.call('INCR',KEYS[i])
-  redis.call('EXPIRE',KEYS[i],172800)
+  redis.call('EXPIRE',KEYS[i],i == 4 and 3456000 or 172800)
 end
 redis.call('INCRBY',KEYS[#KEYS],amount)
 redis.call('EXPIRE',KEYS[#KEYS],3456000)
@@ -58,6 +58,11 @@ export function ledger(redis: Redis, user: string, ip: string, namespace = prefi
     const keys = resource ? [daily + 'user:' + user, daily + 'ip:' + ip, daily + 'global'] : [];
     const limits = resource ? ['USER','IP','GLOBAL'].map((scope, i) =>
       Math.floor(setting(`${resource.toUpperCase()}_${scope}_DAILY`, defaults[resource][i]))) : [];
+    // The first three counters are daily. A fourth, when present, spans the UTC month.
+    if (resource === 'search') {
+      keys.push(monthly + ':search:global');
+      limits.push(Math.floor(setting('SEARCH_GLOBAL_MONTHLY', 1000)));
+    }
     const cap = Math.floor(setting('MONTHLY_BUDGET_USD', 10) * 1_000_000);
     const result = await redis.eval<number[], number>(reserveScript, [...keys, monthly], [...limits, amount, cap]);
     if (result !== 1) return result === 0 ? 'daily' : 'monthly';

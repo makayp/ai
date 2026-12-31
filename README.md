@@ -14,17 +14,31 @@ New attachments stay in the browser until sent. The composer accepts up to three
 
 ## Usage controls
 
-Daily counters use UTC and apply in order to a signed browser cookie, a hashed IP address and the whole app. Both image paths share the same allowance. Search is a separate Luna request limited to one hosted search. The original IP middleware still applies across endpoints.
+Daily counters use UTC and apply in order to a signed browser cookie, a hashed IP address and the whole app. Both image paths share the same allowance. The original IP middleware still applies across endpoints.
 
 | Resource | Browser | IP | Global |
 | --- | ---: | ---: | ---: |
 | CHAT | 30 | 100 | 500 |
 | IMAGE | 3 | 8 | 30 |
-| SEARCH | 5 | 15 | 50 |
+| SEARCH | 5 | 15 | 30 |
 
 Override limits with variables of the form `IMAGE_GLOBAL_DAILY`, `CHAT_USER_DAILY` or `SEARCH_IP_DAILY`. Set `AIPRO_COOKIE_SECRET` to a private random secret or allow the app to initialize one in Redis. Only trust forwarded IP headers from the deployment proxy. Clearing cookies resets browser identity.
 
 `MONTHLY_BUDGET_USD` defaults to 10. Redis atomically reserves estimated costs before calls and reconciles reported usage in microdollars. Luna chat steps and artifact calls, search charges and image requests share one UTC calendar month. Missing usage, cancellation or failed settlement can leave the full reservation in place. Calls may pause early when the remaining balance cannot cover a reservation. This app estimate excludes other clients, charges before rollout and infrastructure costs. Review provider pricing when changing models.
+
+## Web search
+
+Set `TAVILY_API_KEY` in `.env.local` for development and in the deployment environment for production. All search credentials stay on the server. Choose a provider with `SEARCH_PROVIDER` and restart the app after changes.
+
+| Value | Credential | How it works |
+| --- | --- | --- |
+| `tavily` (default) | `TAVILY_API_KEY` | One Basic search, up to five snippets with URLs, no extra model call |
+| `brave` | `BRAVE_SEARCH_API_KEY` | Brave Web Search, budgeted at $0.005 per call |
+| `openai` | `OPENAI_API_KEY` | One hosted search plus a separate metered Luna request |
+
+The global caps are `SEARCH_GLOBAL_DAILY=30` and `SEARCH_GLOBAL_MONTHLY=1000`, shared across providers. Each attempted provider request takes one slot, including failed requests. Missing configuration disables search without spending a slot. There is no automatic paid fallback. Raw search results are excluded from saved chats and follow-up requests. Luna’s answer and citations remain.
+
+The budget assumes a dedicated Tavily free allowance. Disable paid overages in Tavily and account for other apps using the same account. Luna tokens for reading results and writing replies still count toward the app budget.
 
 ## Local chat history
 

@@ -1,3 +1,4 @@
+import { searchTool } from '@/lib/ai/search';
 import {
   APICallError,
   createUIMessageStream,
@@ -18,7 +19,7 @@ import { DEFAULT_EFFORT, generationOptions, isEffort, MODEL_ID } from '@/lib/ai/
 import { reportProgress } from '@/lib/ai/progress';
 import { conversationContext } from '@/lib/ai/context';
 
-import { imageTool, referenceImage, requestsImage, searchTool } from '@/lib/ai/paid-tools';
+import { imageTool, referenceImage, requestsImage } from '@/lib/ai/paid-tools';
 import { meterLuna, usageFor } from '@/lib/usage';
 import { messageText } from '@/lib/ai/messages';
 

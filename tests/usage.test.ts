@@ -1,8 +1,9 @@
+import { searchTool } from '../lib/ai/search';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MockLanguageModelV4, convertArrayToReadableStream } from 'ai/test';
 import { streamText, wrapLanguageModel } from 'ai';
-import { imageTool, requestsImage, searchTool } from '../lib/ai/paid-tools';
+import { imageTool, requestsImage } from '../lib/ai/paid-tools';
 import { meterLuna } from '../lib/usage';
 
 test('only explicit image requests can expose the image tool', () => {
@@ -19,7 +20,7 @@ test('tool limits return feedback to Luna before any provider call', async () =>
   const images = imageTool({write: () => assert.fail(), merge: () => {}, onError: undefined}, async () => 'daily');
   const result = await images.execute!({ prompt: 'a cloud' }, opts);
   assert.match(JSON.stringify(result), /Image generation is currently unavailable/);
-  const search = searchTool(async () => 'monthly');
+  const search = searchTool(async () => 'monthly', { reserveMicros: 0, search: async () => assert.fail() });
   assert.match(JSON.stringify(await search.execute!({ query: 'news' }, opts)), /Web search is currently unavailable/);
 });
 
