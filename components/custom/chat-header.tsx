@@ -1,6 +1,7 @@
 'use client';
 
-import { PanelLeftOpen, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { SidebarIcon } from './icons';
 import { useChatHistory } from '@/hooks/use-chat-history';
 import { Button } from '../ui/button';
 
@@ -18,7 +19,7 @@ export default function ChatHeader({ onOpenHistory }: { onOpenHistory?: () => vo
             className='relative -ml-2 size-9 rounded-full'
             onClick={onOpenHistory}
           >
-            <PanelLeftOpen className='!size-[19px]' />
+            <SidebarIcon />
             {storageError && <span className='absolute right-1 top-1 size-2 rounded-full bg-amber-500' />}
           </Button>
         )}

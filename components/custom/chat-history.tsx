@@ -3,7 +3,8 @@
 import { useChatHistory } from '@/hooks/use-chat-history';
 import { cn } from '@/lib/utils';
 import { format, isToday, isYesterday } from 'date-fns';
-import { Laptop, MessageSquare, PanelLeftClose, Plus, Search, Trash2, X } from 'lucide-react';
+import { Laptop, MessageSquare, Plus, Search, Trash2, X } from 'lucide-react';
+import { SidebarIcon } from './icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
@@ -55,7 +56,7 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
           className='rounded-full'
           onClick={onClose}
         >
-          {docked ? <PanelLeftClose className='!size-[19px]' /> : <X />}
+          {docked ? <SidebarIcon expanded /> : <X />}
         </Button>
       </div>
       <div className='space-y-3 px-4 pb-2 pt-1'>
@@ -172,7 +173,7 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
     <dialog
       ref={drawer}
       aria-labelledby='history-title'
-      className='fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[22rem] max-w-[92vw] bg-background p-0 text-foreground shadow-xl backdrop:bg-black/25 motion-safe:open:animate-in motion-safe:open:slide-in-from-left motion-safe:open:duration-200'
+      className='history-drawer fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[22rem] max-w-[92vw] bg-background p-0 text-foreground shadow-lg motion-safe:open:animate-in motion-safe:open:slide-in-from-left motion-safe:open:duration-200 motion-safe:open:ease-out'
       onCancel={onClose}
       onKeyDown={(event) => event.stopPropagation()}
       onClick={(event) => {

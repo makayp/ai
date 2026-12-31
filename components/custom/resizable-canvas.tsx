@@ -77,8 +77,8 @@ export default function ResizableCanvas({ children }: { children: ReactNode }) {
           event.preventDefault();
         }}
       >
-        <span className='h-full w-px bg-border transition-colors group-hover:bg-zinc-400 group-focus-visible:bg-foreground group-active:bg-foreground' />
-        <span className='absolute h-10 w-1 rounded-full bg-zinc-300 transition-colors group-hover:bg-zinc-600 group-focus-visible:bg-foreground group-active:bg-foreground' />
+        <span className='h-full w-px bg-border transition-colors group-hover:bg-zinc-300 group-focus-visible:bg-zinc-500 group-active:bg-zinc-400' />
+        <span className='absolute h-10 w-1 rounded-full bg-zinc-300 transition-colors group-hover:bg-zinc-400 group-focus-visible:bg-zinc-600 group-active:bg-zinc-500' />
       </div>
       <div className='flex h-full flex-col overflow-hidden [container-type:inline-size]'>
         {children}

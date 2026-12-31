@@ -1,3 +1,22 @@
+export function SidebarIcon({ expanded = false }: { expanded?: boolean }) {
+  return (
+    <svg
+      aria-hidden='true'
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.75'
+      strokeLinecap='round'
+      className='!size-[21px] text-zinc-700 dark:text-zinc-200'
+    >
+      <rect x='2.25' y='3.5' width='19.5' height='17' rx='4' />
+      <path d='M9.5 4v16' />
+      <path d='M5.3 8h1.2m-1.2 3h1.2' strokeWidth='1.45' />
+      {expanded && <path d='M3 7.5A3.25 3.25 0 0 1 6.25 4.25H9v15.5H6.25A3.25 3.25 0 0 1 3 16.5Z' fill='currentColor' opacity='.12' stroke='none' />}
+    </svg>
+  );
+}
+
 export const LoaderIcon = ({ size = 16 }: { size?: number }) => {
   return (
     <svg
