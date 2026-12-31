@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { redisDisabled } from './redis-mode';
 import { BudgetReached } from './ai/failures';
 import { Redis } from '@upstash/redis';
 import type { NextRequest } from 'next/server';
@@ -76,7 +77,58 @@ export function ledger(redis: Redis, user: string, ip: string, namespace = prefi
 }
 export type Reserve = ReturnType<typeof ledger>;
 
+type LocalUsage = {
+  month: string;
+  spent: number;
+  searches: number;
+  views: Map<string, { turn: string; ids: string[]; expires: number }>;
+};
+
+// Dev route modules may be recompiled independently. Share one budget and
+// ticket registry across hot reloads for the life of this Node process.
+function localUsage(req: NextRequest) {
+  const runtime = globalThis as typeof globalThis & { aiproLocalUsage?: LocalUsage };
+  const state: LocalUsage = runtime.aiproLocalUsage ??= { month: '', spent: 0, searches: 0, views: new Map() };
+  const user = req.cookies.get('aipro-dev-visitor')?.value || randomUUID();
+  const reserve: Reserve = async (amount, resource) => {
+    const month = new Date().toISOString().slice(0, 7);
+    if (state.month !== month) {
+      state.month = month;
+      state.spent = state.searches = 0;
+    }
+    if (state.spent + Math.max(1, amount) > setting('MONTHLY_BUDGET_USD', 10) * 1_000_000) return 'monthly';
+    if (resource === 'search') {
+      if (state.searches >= setting('SEARCH_GLOBAL_MONTHLY', 1000)) return 'monthly';
+      state.searches++;
+    }
+    state.spent += amount;
+    return async used => {
+      if (state.month === month) state.spent += Math.ceil(used) - amount;
+    };
+  };
+
+  for (const [key, view] of state.views) {
+    if (view.expires <= Date.now()) state.views.delete(key);
+  }
+  return {
+    reserve,
+    headers: { 'Set-Cookie': `aipro-dev-visitor=${user}; Path=/; HttpOnly; SameSite=Lax` },
+    async issueView(turn: string, ids: string[]) {
+      const ticket = randomUUID();
+      state.views.set(user + ':' + ticket, { turn, ids, expires: Date.now() + 120000 });
+      return ticket;
+    },
+    async consumeView(turn: string, ticket: string) {
+      const key = user + ':' + ticket;
+      const view = state.views.get(key);
+      state.views.delete(key);
+      return view?.turn === turn && view.expires > Date.now() ? view.ids : undefined;
+    },
+  };
+}
+
 export async function usageFor(req: NextRequest) {
+  if (redisDisabled(req)) return localUsage(req);
   const redis = Redis.fromEnv({ retry: false });
   const { user, ip, header } = await visitor(req, redis);
   const key = (ticket: string) => prefix + 'view:' + user + ':' + ticket;

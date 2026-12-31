@@ -11,7 +11,7 @@ import { generateRandomUUID, processFiles, localAttachment } from '@/lib/utils';
 import { useChat } from '@ai-sdk/react';
 import type { Attachment } from '@/lib/ai/messages';
 import { Upload } from 'lucide-react';
-import { DragEvent, useCallback, useEffect, useState } from 'react';
+import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ImageProvider } from './image-artifact';
 import type { ImageArtifact } from '@/lib/ai/image-artifacts';
@@ -22,6 +22,7 @@ import Messages from './messages';
 
 export default function Chat({ session, visible }: { session: StoredChat; visible: boolean }) {
   const { id, messages: initialMessages } = session;
+  const completed = useRef(false);
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
   const [input, setInput] = useState('');
@@ -36,7 +37,11 @@ export default function Chat({ session, visible }: { session: StoredChat; visibl
         artifactStore.applyEvents([part.data]);
       }
     },
-    onFinish: () => artifactStore.settleStreaming('stopped'),
+    onFinish: ({ isAbort, isDisconnect, isError, finishReason }) => {
+      completed.current = !isAbort && !isDisconnect && !isError &&
+        finishReason !== 'interrupted' && finishReason !== 'error';
+      artifactStore.settleStreaming('stopped');
+    },
   });
 
   const submit = useCallback((text: string, files: Attachment[] = [], generate = false) => {
@@ -86,7 +91,7 @@ export default function Chat({ session, visible }: { session: StoredChat; visibl
     }
   }, [artifactStore, attachments, uploadQueue.length]);
 
-  usePersistChat(session, messages, status, artifactStore);
+  usePersistChat(session, messages, status, artifactStore, completed);
 
   const handleStop = useCallback(() => {
     stop();

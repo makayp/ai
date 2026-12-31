@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai';
 import { messageText, restoreMessage } from './ai/messages';
 import { type Artifact } from './ai/artifacts';
 
-export type ChatSummary = { id: string; title: string; updatedAt: number };
+export type ChatSummary = { id: string; title: string; updatedAt: number; unread?: boolean };
 export type StoredChat = { id: string; messages: UIMessage[] };
 
 // Keep a small index for the sidebar. IndexedDB structured-clones messages, so
@@ -82,12 +82,12 @@ async function update(
   });
 }
 
-export async function saveChat(id: string, messages: UIMessage[], isNew = false, updatedAt = Date.now()) {
+export async function saveChat(id: string, messages: UIMessage[], isNew = false, updatedAt = Date.now(), unread = false) {
   const first = messages.find((m) => m.role === 'user');
   if (!first) return;
   const title = messageText(first).trim().replace(/\s+/g, ' ').slice(0, 80)
     || first.parts.find(p => p.type === 'file')?.filename || 'New chat';
-  const summary: ChatSummary = { id, title, updatedAt };
+  const summary: ChatSummary = { id, title, updatedAt, unread };
   const { images, records } = splitImages(messages);
   let saved = false;
   await update((index, chats, files) => {
@@ -112,6 +112,18 @@ export async function saveChat(id: string, messages: UIMessage[], isNew = false,
     };
   });
   return saved ? summary : undefined;
+}
+
+// Only touch the summary. Reading a reply must not rewrite its images, bump
+// the timestamp, or restore a chat deleted in another tab.
+export function markChatRead(id: string, updatedAt: number) {
+  return update(index => {
+    const request = index.get(id);
+    request.onsuccess = () => {
+      const chat = request.result as ChatSummary | undefined;
+      if (chat?.unread && chat.updatedAt === updatedAt) index.put({ ...chat, unread: false });
+    };
+  });
 }
 
 export function removeChat(id: string) {

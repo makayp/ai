@@ -104,6 +104,8 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
         ) : results.map((chat, index) => {
           const group = dateGroup(chat.updatedAt);
           const current = activeId === chat.id;
+          const streaming = running.has(chat.id);
+          const indicator = streaming ? 'Generating reply' : chat.unread && !current ? 'Unread reply' : null;
           return (
             <div key={chat.id}>
               {(index === 0 || group !== dateGroup(results[index - 1].updatedAt)) && (
@@ -135,10 +137,10 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
                       if (!docked) onClose();
                     }}
                   >
-                    {running.has(chat.id) ? (
-                      <span className='grid size-4 shrink-0 place-items-center' title='Generating reply'>
-                        <span className='size-2 rounded-full bg-blue-500 motion-safe:animate-pulse' />
-                        <span className='sr-only'>Generating reply</span>
+                    {indicator ? (
+                      <span className='grid size-4 shrink-0 place-items-center' title={indicator}>
+                        <span className={cn('size-2 rounded-full bg-blue-500', streaming && 'motion-safe:animate-pulse')} />
+                        <span className='sr-only'>{indicator}</span>
                       </span>
                     ) : <MessageSquare className='size-4 shrink-0 text-muted-foreground' />}
                     <span className='truncate'>{chat.title}</span>

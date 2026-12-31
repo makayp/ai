@@ -28,6 +28,10 @@ Generated images stay inline until selected. Hover over the pencil or focus it w
 
 On desktop, **Full screen** expands any canvas across the app. Press Escape to return to the split view. Website previews keep their state as the layout changes. On mobile the canvas already uses the full viewport.
 
+## Local development without Redis
+
+Set `DISABLE_REDIS=true` in `.env.local` to test on localhost or a loopback IP with `next dev`. This skips Redis, the per-minute request limit and all daily limits. Image lookups still use single-use tickets. The spending and monthly search guards use a separate in-memory count for the running dev process and reset on restart. Provider calls are still billed. Set the flag to `false` or remove it to use Redis again. Production builds and non-loopback hosts always use Redis.
+
 ## Usage controls
 
 Daily counters use UTC and apply in order to a signed browser cookie, a hashed IP address and the whole app. Both image paths share the same allowance. The original IP middleware still applies across endpoints.
@@ -62,7 +66,7 @@ AIPro saves conversations in IndexedDB in the current browser profile. Use the s
 
 Consecutive reasoning paragraphs share one collapsible summary. Its heading follows the latest complete title while streaming and returns to “Reasoning summary” when the section ends. The first section opens automatically and collapses when it ends. Sections after answer text or an artifact start collapsed. Each can be toggled independently during streaming or when reopening the chat. Summaries are excluded from follow-up requests.
 
-Saved chats have routes at `/chat/[id]`. Older `/?chat=[id]` links redirect to the same conversation. Switching chats in one tab keeps unfinished replies and artifacts streaming in the background. A blue dot marks active requests. Reopen a chat to follow its progress or stop it. Deleting a chat cancels its active request. Background saves keep the sidebar ordered by when you sent each message.
+Saved chats have routes at `/chat/[id]`. Older `/?chat=[id]` links redirect to the same conversation. Switching chats in one tab keeps unfinished replies and artifacts streaming in the background. A pulsing blue dot marks active requests. A solid blue dot marks a background reply that finished while another chat was open. It stays until you open that chat, including across reloads. Reopen a chat to follow its progress or stop it. Deleting a chat cancels its active request. Background saves keep the sidebar ordered by when you sent each message.
 
 Select an artifact card to reopen saved content. Drafts use local storage. Reloading or closing the tab interrupts active requests. AIPro periodically saves partial replies, but it does not reconnect after reload or recover unsaved changes.
 

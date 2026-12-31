@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { redisDisabled } from '@/lib/redis-mode';
 import { checkRateLimit } from '@/lib/rate-limiter';
 
 export async function middleware(req: NextRequest) {
+  if (redisDisabled(req)) return NextResponse.next();
+
   const identifier = 'api';
   const ip = req.headers.get('x-forwarded-for') || identifier;
 

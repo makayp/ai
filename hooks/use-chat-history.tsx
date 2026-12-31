@@ -3,6 +3,7 @@
 import {
   listChats,
   loadChat,
+  markChatRead,
   removeChat,
   saveChat,
   snapshotMessages,
@@ -21,6 +22,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import type { ArtifactStore } from './use-artifacts';
 
@@ -35,7 +37,7 @@ type History = {
   selectRoute(id: string | null): void;
   newChat(): void;
   deleteChat(id: string): Promise<void>;
-  persist(id: string, messages: UIMessage[], first: boolean, updatedAt: number): void;
+  persist(id: string, messages: UIMessage[], first: boolean, updatedAt: number, completed: boolean): void;
 };
 
 const HistoryContext = createContext<History | null>(null);
@@ -113,15 +115,24 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
-  const persist = useCallback((id: string, messages: UIMessage[], first: boolean, updatedAt: number) => {
+  useEffect(() => {
+    const opened = chats.find(chat => chat.id === current?.id && chat.unread);
+    if (!opened) return;
+    setChats(list => list.map(chat => chat === opened ? { ...chat, unread: false } : chat));
+    markChatRead(opened.id, opened.updatedAt).catch(() => setStorageError(unavailable));
+  }, [current, chats]);
+
+  const persist = useCallback((id: string, messages: UIMessage[], first: boolean, updatedAt: number, completed: boolean) => {
     if (deleted.current.has(id)) return;
-    saveChat(id, messages, first, updatedAt).then((saved) => {
+    const unread = completed && active.current !== id;
+    if (unread) setChats(list => list.map(chat => chat.id === id ? { ...chat, unread } : chat));
+    saveChat(id, messages, first, updatedAt, unread).then((saved) => {
       if (!saved || deleted.current.has(id)) return;
       setStorageError(null);
       if (first && active.current === id) router.replace(chatPath(id), { scroll: false });
       setChats(previous => {
         // Streaming checkpoints update storage without moving sidebar entries.
-        if (previous.some(c => c.id === id && c.updatedAt === saved.updatedAt && c.title === saved.title)) return previous;
+        if (previous.some(c => c.id === id && c.updatedAt === saved.updatedAt && c.title === saved.title && c.unread === saved.unread)) return previous;
         return [saved, ...previous.filter(c => c.id !== id)].sort((a, b) => b.updatedAt - a.updatedAt);
       });
     }).catch(error => {
@@ -183,7 +194,8 @@ export function usePersistChat(
   session: StoredChat,
   messages: UIMessage[],
   status: ChatStatus,
-  store: ArtifactStore
+  store: ArtifactStore,
+  completed: RefObject<boolean>
 ) {
   const { id } = session;
   const { persist, setRunning } = useChatHistory();
@@ -195,27 +207,29 @@ export function usePersistChat(
   const pending = useRef<UIMessage[] | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
-  const flush = useCallback(() => {
+  const flush = useCallback((finished = false) => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
     if (!pending.current) return;
     const snapshot = snapshotMessages(pending.current, store.getState().artifacts);
     pending.current = null;
-    persist(id, snapshot, first.current, updatedAt.current);
+    persist(id, snapshot, first.current, updatedAt.current, finished);
     first.current = false;
   }, [id, persist, store]);
 
   useEffect(() => {
     if (status === 'submitted' || !updatedAt.current) updatedAt.current = Date.now();
     // Reading a saved chat must not touch its timestamp or reorder history.
-    if (messages.length && previous.current !== messages) {
+    const finished = status === 'ready' && completed.current;
+    if (finished) completed.current = false;
+    if (messages.length && (previous.current !== messages || finished)) {
       pending.current = messages;
     }
     previous.current = messages;
     if (!pending.current) return;
-    if (!streaming || first.current) flush();
+    if (!streaming || first.current) flush(finished);
     else timer.current ??= window.setTimeout(flush, 1000);
-  }, [messages, status, streaming, flush]);
+  }, [messages, status, streaming, flush, completed]);
 
   // Release the background session only after its final snapshot was queued.
   useEffect(() => {
@@ -232,9 +246,10 @@ export function usePersistChat(
       pending.current = latest;
       timer.current ??= window.setTimeout(flush, 1000);
     });
-    window.addEventListener('pagehide', flush);
+    const checkpoint = () => flush();
+    window.addEventListener('pagehide', checkpoint);
     return () => {
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', checkpoint);
       unsubscribe();
       flush();
     };

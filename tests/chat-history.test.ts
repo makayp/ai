@@ -7,7 +7,7 @@ import { conversationContext } from '../lib/ai/context';
 import { EFFORTS, generationOptions, isEffort, DEFAULT_EFFORT, MODEL_ID } from '../lib/ai/models';
 import { CREATE_ARTIFACT_TOOL } from '../lib/ai/artifacts';
 import {
-  listChats, loadChat, removeChat, saveChat, snapshotMessages,
+  listChats, loadChat, markChatRead, removeChat, saveChat, snapshotMessages,
 } from '../lib/chat-history';
 
 function prompt(content: string): UIMessage {
@@ -166,4 +166,21 @@ test('a background completion saves its final text without moving ahead of a new
   assert.deepEqual((await loadChat('later'))?.messages, later);
   await removeChat('earlier');
   assert.equal(await saveChat('earlier', [...earlier, reply], false, 100), undefined);
+});
+
+test('an unread completion persists until opened and a stale read cannot clear a newer reply', async () => {
+  const id = 'unread';
+  const messages = [prompt('Saved question')];
+  const summary = async () => (await listChats()).find(chat => chat.id === id);
+  await saveChat(id, messages, true, 100);
+  assert.equal((await summary())?.unread, false);
+  await saveChat(id, messages, false, 200, true);
+  await markChatRead(id, 100);
+  assert.equal((await summary())?.unread, true);
+  await markChatRead(id, 200);
+  assert.deepEqual(await summary(), { id, updatedAt: 200, unread: false, title: 'Saved question' });
+  assert.deepEqual((await loadChat(id))?.messages, messages);
+  await removeChat(id);
+  await markChatRead(id, 200);
+  assert.equal(await summary(), undefined);
 });
