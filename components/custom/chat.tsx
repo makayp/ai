@@ -20,7 +20,11 @@ import ChatInput from './chat-input';
 import type { StoredChat } from '@/lib/chat-history';
 import Messages from './messages';
 
-export default function Chat({ session, visible }: { session: StoredChat; visible: boolean }) {
+export default function Chat({ session, visible, onCanvasOpenChange }: {
+  session: StoredChat;
+  visible: boolean;
+  onCanvasOpenChange: (open: boolean) => void;
+}) {
   const { id, messages: initialMessages } = session;
   const completed = useRef(false);
   const artifactStore = useCreateArtifactStore();
@@ -212,6 +216,7 @@ export default function Chat({ session, visible }: { session: StoredChat; visibl
           )}
         </div>
         <ArtifactCanvas
+          onOpenChange={onCanvasOpenChange}
           expanded={expanded}
           setExpanded={setExpanded}
           composing={attachments.some(file => file.imageId)}

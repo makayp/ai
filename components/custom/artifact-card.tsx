@@ -1,6 +1,6 @@
 'use client';
 
-import { useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
+import { SPLIT_CANVAS_QUERY, useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
 import {
   ARTIFACT_KIND_LABELS, ARTIFACT_KINDS, artifactStopLabel, cleanArtifactContent, isArtifactResult,
   type ArtifactKind, type ArtifactToolArgs,
@@ -52,7 +52,7 @@ const TextPreview = memo(function TextPreview({ id, kind, language, source, stre
     const measure = () => {
       const clipped = inner.offsetHeight > box.clientHeight;
       setOverflow(clipped);
-      if (clipped && streaming) store.openOnOverflow(id);
+      if (clipped && streaming) store.openOnOverflow(id, window.matchMedia(SPLIT_CANVAS_QUERY).matches);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(inner);

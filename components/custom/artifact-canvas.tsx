@@ -1,7 +1,7 @@
 'use client';
 
-import { useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { SPLIT_CANVAS_QUERY, useArtifactSelector, useArtifactStore } from '@/hooks/use-artifacts';
+import { useMediaQuery } from 'usehooks-ts';
 import {
   ARTIFACT_KIND_LABELS,
   Artifact,
@@ -37,17 +37,24 @@ type View = 'preview' | 'code';
  * Content streams in live; HTML artifacts switch to a sandboxed iframe preview
  * as soon as generation completes.
  */
-export default function ArtifactCanvas({ expanded, setExpanded, composing }: {
+export default function ArtifactCanvas({ expanded, setExpanded, composing, onOpenChange }: {
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
   composing: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const store = useArtifactStore();
-  const isMobile = useIsMobile();
+  const canSplit = useMediaQuery(SPLIT_CANVAS_QUERY);
   const artifact = useArtifactSelector((state) =>
     state.activeId ? state.artifacts[state.activeId] ?? null : null
   );
   const isOpen = artifact !== null;
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    onOpenChange(true);
+    return () => onOpenChange(false);
+  }, [isOpen, onOpenChange]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -56,25 +63,25 @@ export default function ArtifactCanvas({ expanded, setExpanded, composing }: {
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (expanded && !isMobile) setExpanded(false);
+      if (expanded && canSplit) setExpanded(false);
       else store.close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, expanded, isMobile, store, setExpanded]);
+  }, [isOpen, expanded, canSplit, store, setExpanded]);
 
   if (!artifact) return null;
   return (
     <ResizableCanvas
-      fullscreen={expanded || isMobile}
-      showComposer={isMobile && composing && artifact.kind === 'image'}
+      fullscreen={expanded || !canSplit}
+      showComposer={!canSplit && composing && artifact.kind === 'image'}
     >
       <CanvasPanel
         key={artifact.id}
         artifact={artifact}
         onClose={store.close}
         expanded={expanded}
-        onToggle={isMobile ? undefined : () => setExpanded(!expanded)}
+        onToggle={canSplit ? () => setExpanded(!expanded) : undefined}
       />
     </ResizableCanvas>
   );

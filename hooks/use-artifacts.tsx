@@ -20,6 +20,7 @@ export type ArtifactState = {
 };
 
 export type ArtifactStore = ReturnType<typeof createArtifactStore>;
+export const SPLIT_CANVAS_QUERY = '(min-width: 960px)';
 
 /**
  * Minimal external store so that high-frequency streaming updates only
@@ -93,9 +94,12 @@ export function createArtifactStore() {
       });
     },
 
-    openOnOverflow(id: string) {
+    openOnOverflow(id: string, canSplit: boolean) {
       if (awaitingOverflow !== id || state.artifacts[id]?.status !== 'streaming') return;
+      // Consume the first overflow even on narrow screens. Rotating the device
+      // later in the stream should not unexpectedly open the canvas.
       awaitingOverflow = null;
+      if (!canSplit) return;
       setState(prev => ({ ...prev, activeId: id }));
     },
 

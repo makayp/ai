@@ -12,11 +12,11 @@ test('the card starts inline, expands once on overflow and respects a manual clo
   const store = createArtifactStore();
   store.applyEvents([start, delta]);
   assert.equal(store.getState().activeId, null);
-  store.openOnOverflow('doc');
+  store.openOnOverflow('doc', true);
   assert.equal(store.getState().activeId, 'doc');
   store.close();
   store.applyEvents([delta]);
-  store.openOnOverflow('doc');
+  store.openOnOverflow('doc', true);
   assert.equal(store.getState().activeId, null);
   assert.equal(store.getState().artifacts.doc.content, 'Next line\nNext line\n');
 });
@@ -26,11 +26,11 @@ test('opening a different artifact or opening and closing early overrides automa
   store.applyEvents([start]);
   store.open('doc');
   store.close();
-  store.openOnOverflow('doc');
+  store.openOnOverflow('doc', true);
   assert.equal(store.getState().activeId, null);
   store.applyEvents([{ ...start, id: 'new', kind: 'html' }]);
   store.open('doc');
-  store.openOnOverflow('new');
+  store.openOnOverflow('new', true);
   assert.equal(store.getState().activeId, 'doc');
 });
 
@@ -38,7 +38,7 @@ test('late resize notifications cannot open finished or stopped previews', () =>
   for (const type of ['artifact-finish', 'artifact-stop'] as const) {
     const store = createArtifactStore();
     store.applyEvents([start, delta, { type, id: 'doc' }]);
-    store.openOnOverflow('doc');
+    store.openOnOverflow('doc', true);
     assert.equal(store.getState().activeId, null);
     store.open('doc');
     assert.equal(store.getState().activeId, 'doc');
@@ -52,4 +52,17 @@ test('the live canvas retains the stop reason and the partial draft', () => {
   assert.equal(draft.stopReason, 'length');
   assert.equal(draft.content, 'Next line\n');
   assert.equal(draft.status, 'stopped');
+});
+
+test('narrow previews stay inline through rotation and still support manual opening', () => {
+  const store = createArtifactStore();
+  store.applyEvents([start, delta]);
+  store.openOnOverflow('doc', false);
+  assert.equal(store.getState().activeId, null);
+  store.applyEvents([delta]);
+  store.openOnOverflow('doc', true);
+  assert.equal(store.getState().activeId, null);
+  store.open('doc');
+  assert.equal(store.getState().activeId, 'doc');
+  assert.equal(store.getState().artifacts.doc.content, 'Next line\nNext line\n');
 });
