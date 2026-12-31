@@ -67,6 +67,7 @@ export const createArtifact = ({ dataStream, model, history, effort }: CreateArt
 
       const result = streamText({
         model,
+        maxRetries: 0,
         instructions: artifactSystemPrompt(kind),
         // Keep dynamic requirements and research separate from system instructions.
         messages: [

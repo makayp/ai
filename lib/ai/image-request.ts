@@ -9,6 +9,7 @@ export function isImageRequest(message?: UIMessage) {
 
 export function imageRequest(message: UIMessage | undefined, trigger: string, optIn: unknown) {
   if (optIn !== true || trigger !== 'submit-message' || !message || !isImageRequest(message)) return;
-  if (message.parts.some(part => part.type !== 'text')) throw new Error('Image prompts must be text only.');
-  return { api: '/api/image', body: { action: 'generate-image', prompt: messageText(message) } };
+  const images = message.parts.filter(part => part.type === 'file');
+  if (images.length > 1) throw new Error('Attach a single image to edit.');
+  return { api: '/api/image', body: { action: 'generate-image', prompt: messageText(message), reference: images[0]?.url } };
 }

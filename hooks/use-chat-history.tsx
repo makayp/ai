@@ -9,6 +9,7 @@ import {
   type ChatSummary,
   type StoredChat,
 } from '@/lib/chat-history';
+import { toast } from 'sonner';
 import { generateRandomUUID } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import {
@@ -91,9 +92,16 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
     if (deleted.current.has(id)) return;
     saveChat(id, messages, first).then((saved) => {
       if (!saved || deleted.current.has(id)) return;
+      setStorageError(null);
       if (first && active.current === id) setChatUrl(id, true);
       setChats((previous) => [saved, ...previous.filter((chat) => chat.id !== id)]);
-    }).catch(() => setStorageError(unavailable));
+    }).catch(error => {
+      const warning = error?.name === 'QuotaExceededError'
+        ? 'Browser storage is full. Download important images and free up space to save this chat.'
+        : unavailable;
+      setStorageError(warning);
+      toast.error(warning, { id: 'chat-storage' });
+    });
   }, []);
 
   function newChat() {

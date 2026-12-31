@@ -1,3 +1,4 @@
+import { imageDataUrl, prepareImage } from './local-images';
 import type { Attachment } from '@/lib/ai/messages';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -49,30 +50,11 @@ export async function processFiles(files: File[]) {
   return allowedFiles;
 }
 
-export async function uploadFile(file: File): Promise<Attachment | undefined> {
-  const formData = new FormData();
-  formData.append('file', file);
-
+export async function localAttachment(file: File): Promise<Attachment | undefined> {
   try {
-    const response = await fetch('/api/files/upload', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      const { url, pathname, contentType } = data;
-
-      return {
-        url,
-        name: pathname.split('/').pop() || 'Image',
-        contentType: contentType,
-      };
-    }
-    const { error } = await response.json();
-    toast.error(error);
-  } catch (error) {
-    console.error('Error uploading file:', error);
-    toast.error('Failed to upload file, please try again!');
+    const blob = await prepareImage(file);
+    return { name: file.name, contentType: blob.type, url: await imageDataUrl(blob) };
+  } catch {
+    toast.error('Could not prepare this image. Try a smaller JPEG, PNG or WebP.');
   }
 }

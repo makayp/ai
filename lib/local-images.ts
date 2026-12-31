@@ -1,0 +1,70 @@
+import type { UIMessage } from 'ai';
+
+export function imageDataUrl(file: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    if (typeof FileReader === 'undefined') {
+      file.arrayBuffer().then(bytes => resolve('data:' + file.type + ';base64,' + Buffer.from(bytes).toString('base64')), reject);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function prepareImage(file: File) {
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    // Three images plus base64 encoding must fit alongside chat context.
+    for (const edge of [1600, 1200, 900]) {
+      const scale = Math.min(1, edge / Math.max(image.width, image.height));
+      if (scale === 1 && file.size <= 750_000) return file;
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.85));
+      if (blob && blob.size <= 750_000) return blob;
+    }
+    throw new Error('Image is too large');
+  } finally {
+    image.close();
+  }
+}
+
+type ImagePart = Extract<UIMessage['parts'][number], { type: 'file' }>;
+const cached = new WeakMap<ImagePart, { key: string; blob: Blob }>();
+
+// A new file part gets its own key, including when a reply is regenerated.
+export function splitImages(messages: UIMessage[]) {
+  const images = new Map<string, Blob>();
+  const records = messages.map(message => ({
+    ...message,
+    parts: message.parts.map(part => {
+      if (part.type !== 'file' || !part.url.startsWith('data:image/')) return part;
+      let stored = cached.get(part);
+      if (!stored) {
+        const raw = atob(part.url.slice(part.url.indexOf(',') + 1));
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        stored = { key: crypto.randomUUID(), blob: new Blob([bytes], { type: part.mediaType }) };
+        cached.set(part, stored);
+      }
+      images.set(stored.key, stored.blob);
+      return { ...part, url: 'local-image:' + stored.key };
+    }),
+  }));
+  return { images, records };
+}
+
+export async function restoreImages(messages: UIMessage[], images: Map<string, Blob>) {
+  await Promise.all(messages.flatMap(message => message.parts.map(async part => {
+    if (part.type !== 'file' || !part.url.startsWith('local-image:')) return;
+    const key = part.url.slice('local-image:'.length);
+    const blob = images.get(key);
+    if (!blob) throw new Error('Missing local image');
+    part.url = await imageDataUrl(blob);
+    cached.set(part, { key, blob });
+  })));
+}

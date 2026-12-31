@@ -108,7 +108,8 @@ test('SDK 4 chats keep their files and send each past artifact exactly once to L
   const context = JSON.stringify(await conversationContext(validated.data));
   assert.equal(context.split('Original document').length, 2);
   assert.ok(context.includes('Revise it'));
-  assert.ok(context.includes('image.png'));
+  assert.ok(!context.includes('image.png'));
+  assert.ok(JSON.stringify(messages[0]).includes('image.png'));
 });
 
 test('all four levels are bounded and apply to chat and artifact calls', () => {
@@ -124,4 +125,30 @@ test('all four levels are bounded and apply to chat and artifact calls', () => {
       assert.ok(options.maxOutputTokens > 0 && options.maxOutputTokens <= 22144);
     }
   }
+});
+
+test('5 MiB image stays binary across checkpoints and is removed with its chat', async () => {
+  const user = prompt('Image storage test');
+  const data = Buffer.alloc(5 * 1024 * 1024, 42).toString('base64');
+  const url = 'data:image/png;base64,' + data;
+  user.parts.unshift({ type: 'file', mediaType: 'image/png', url });
+  await saveChat('blobs', [user], true);
+  const db = await new Promise<IDBDatabase>(resolve => {
+    const open = indexedDB.open('aipro-chat-history');
+    open.onsuccess = () => resolve(open.result);
+  });
+  const files = () => new Promise<{key: string; blob: Blob}[]>(resolve => {
+    const query = db.transaction('images').objectStore('images').index('chat').getAll('blobs');
+    query.onsuccess = () => resolve(query.result);
+  });
+  const [stored] = await files();
+  assert.ok(stored.blob instanceof Blob);
+  assert.equal(stored.blob.size, 5 * 1024 * 1024);
+  const saved = await loadChat('blobs');
+  assert.deepEqual(saved?.messages, [user]);
+  await saveChat('blobs', saved!.messages, false);
+  assert.deepEqual((await files()).map(file => file.key), [stored.key]);
+  await removeChat('blobs');
+  assert.equal((await files()).length, 0);
+  db.close();
 });

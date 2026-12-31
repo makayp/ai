@@ -14,11 +14,11 @@ import { sharedPrompt } from '../lib/ai/prompts/shared';
 test('only the orchestrator coordinates tools and each artifact gets one format', () => {
   assert.ok(orchestratorPrompt.includes(sharedPrompt));
   assert.ok(orchestratorPrompt.includes(CREATE_ARTIFACT_TOOL));
-  assert.match(orchestratorPrompt, /web_search/);
+  assert.match(orchestratorPrompt, /searchWeb/);
   for (const kind of ARTIFACT_KINDS) {
     const prompt = artifactSystemPrompt(kind);
     assert.ok(prompt.includes(sharedPrompt));
-    assert.doesNotMatch(prompt, /web_search|createArtifact/);
+    assert.doesNotMatch(prompt, /searchWeb|createArtifact/);
     for (const [name, format] of Object.entries({ code: codePrompt, document: documentPrompt, html: htmlPrompt })) {
       assert.equal(prompt.includes(format), name === kind);
       assert.ok(!orchestratorPrompt.includes(format));

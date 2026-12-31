@@ -173,8 +173,8 @@ function ChatInput({
 
   const submitForm = useCallback(() => {
     if (!inputValue.trim() || isLoading || uploadQueue.length) return;
-    if (imageMode && attachments.length) {
-      toast.error('Remove attachments to generate an image.');
+    if (imageMode && attachments.length > 1) {
+      toast.error('Use one reference image at a time.');
       return;
     }
     if (imageMode && inputValue.trim().length > 4000) {
@@ -293,7 +293,7 @@ function ChatInput({
 
             <Textarea
               ref={textareaRef}
-              placeholder={imageMode ? 'Describe one image to generate…' : 'Send a message...'}
+              placeholder={imageMode ? (attachments.length ? 'Describe the image edit…' : 'Describe one image to generate…') : 'Send a message...'}
               value={inputValue}
               onChange={handleInputChange}
               className='min-h-0 max-h-[calc(30dvh)] overflow-auto resize-none text-base border-none bg-transparent p-0 pr-4 m-1 mb-4 focus-visible:ring-0 focus-visible:ring-offset-0'
@@ -337,7 +337,7 @@ function ChatInput({
                     variant='ghost'
                     className='size-8 rounded-full text-zinc-600 shadow-none disabled:pointer-events-auto'
                     disabled={
-                      imageMode || isLoading || attachments.length >= MAX_ATTACHMENTS
+                      isLoading || attachments.length >= (imageMode ? 1 : MAX_ATTACHMENTS)
                     }
                     onClick={(event) => {
                       event.preventDefault();
@@ -354,7 +354,7 @@ function ChatInput({
                     variant='ghost'
                     aria-label='Create image'
                     aria-pressed={imageMode}
-                    disabled={isLoading || !!attachments.length || !!uploadQueue.length}
+                    disabled={isLoading || attachments.length > 1 || !!uploadQueue.length}
                     className={cn('h-8 touch:h-11 rounded-full text-zinc-600', imageMode
                       ? 'gap-1.5 bg-secondary px-3 text-xs text-foreground'
                       : 'w-8 touch:w-11 p-0')}

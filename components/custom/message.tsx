@@ -84,7 +84,8 @@ function Message({
         >
           <div className='group/message flex flex-col w-full'>
             <article className='flex flex-col w-full overflow-hidden'>
-              {imageReply && isLoading && !files.length && !text && (
+              {isLoading && !files.length && ((imageReply && !text) || message.parts.some(part =>
+                part.type === 'tool-generateImage' && part.state === 'input-available')) && (
                 <p role='status' className='py-3 text-sm text-muted-foreground motion-safe:animate-pulse'>Creating image…</p>
               )}
               {files.map(file => file.url.startsWith('data:image/') && (
@@ -133,7 +134,7 @@ function Message({
               <MessageActions
                 message={text}
                 date={date}
-                reload={isLastMessage && !imageReply ? reload : undefined}
+                reload={isLastMessage && !imageReply && !files.length ? reload : undefined}
               />
             ) : (
               <div aria-hidden className='mt-0.5 h-8 touch:h-11' />

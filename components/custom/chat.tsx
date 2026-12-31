@@ -7,7 +7,7 @@ import { imageRequest } from '@/lib/ai/image-request';
 import { withoutSummaries } from '@/lib/ai/progress';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
-import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
+import { generateRandomUUID, processFiles, localAttachment } from '@/lib/utils';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import type { Attachment } from '@/lib/ai/messages';
@@ -21,6 +21,12 @@ import ChatHeader from './chat-header';
 import Messages from './messages';
 
 const transport = new DefaultChatTransport({
+  fetch: (url, init) => {
+    if (typeof init?.body === 'string' && new Blob([init.body]).size > 4_300_000) {
+      throw new Error(JSON.stringify({ tooLarge: true }));
+    }
+    return fetch(url, init);
+  },
   prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) =>
     imageRequest(messages.at(-1), trigger, body?.imageRequest) ?? {
       body: { ...body, id, trigger, messageId, messages: withoutSummaries(messages) },
@@ -81,7 +87,11 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
       artifactStore.settleStreaming('stopped');
       try {
         const parsedError = JSON.parse(error.message);
-        if (parsedError.rateLimit) {
+        if (parsedError.tooLarge) {
+          toast.error('Message too large. Use fewer images or start a new chat.');
+        } else if (parsedError.limitReached) {
+          toast.error(parsedError.message);
+        } else if (parsedError.rateLimit) {
           const { type, reset } = parsedError.rateLimit;
 
           if (type === 'request-per-minute' || type === 'too-many-requests') {
@@ -121,7 +131,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
 
         const uploadPromises = allowedFiles
           .slice(0, MAX_ATTACHMENTS - attachments.length)
-          .map((file) => uploadFile(file));
+          .map((file) => localAttachment(file));
         const uploadedAttachments = await Promise.all(uploadPromises);
         const successfullyUploadedAttachments = uploadedAttachments.filter(
           (attachment) => attachment !== undefined
@@ -133,7 +143,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
             ...successfullyUploadedAttachments,
           ];
 
-          return updatedAttachments;
+          return updatedAttachments.slice(0, MAX_ATTACHMENTS);
         });
       } catch (error) {
         console.error('Error attaching files!', error);

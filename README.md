@@ -8,9 +8,23 @@ Use the reasoning menu to choose Instant, Low (default), Medium or High. The sel
 
 ## Image generation
 
-Select **Create image** beside the attachment button and send a standalone text description of up to 4,000 characters. The selection resets after one submission. Only the prompt goes to the Images API. The server requests one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with automatic retries disabled. The image endpoint shares the existing API rate limits and requires access to this model on the configured OpenAI project.
+Ask Luna directly for an image or select **Create image** for a single request of up to 4,000 characters. Only explicit requests in the current message can expose the image tool. The language check is conservative and English-based. Use the button for other phrasing. Attach one reference image for an edit. Both paths use one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with no automatic retries.
 
-Generated images are downloadable and saved with local chat history. Later chat requests omit image bytes. Luna has no image generation tool.
+New attachments stay in the browser until sent. The composer accepts up to three JPEG, PNG or WebP inputs of at most 5 MiB each and reduces large inputs to at most 1,600 pixels per side and 750 KB each. Requests over 4.3 MB are rejected locally. The backend forwards current images to OpenAI for processing. Reattach an earlier image to use it again.
+
+## Usage controls
+
+Daily counters use UTC and apply in order to a signed browser cookie, a hashed IP address and the whole app. Both image paths share the same allowance. Search is a separate Luna request limited to one hosted search. The original IP middleware still applies across endpoints.
+
+| Resource | Browser | IP | Global |
+| --- | ---: | ---: | ---: |
+| CHAT | 30 | 100 | 500 |
+| IMAGE | 3 | 8 | 30 |
+| SEARCH | 5 | 15 | 50 |
+
+Override limits with variables of the form `IMAGE_GLOBAL_DAILY`, `CHAT_USER_DAILY` or `SEARCH_IP_DAILY`. Set `AIPRO_COOKIE_SECRET` to a private random secret or allow the app to initialize one in Redis. Only trust forwarded IP headers from the deployment proxy. Clearing cookies resets browser identity.
+
+`MONTHLY_BUDGET_USD` defaults to 10. Redis atomically reserves estimated costs before calls and reconciles reported usage in microdollars. Luna chat steps and artifact calls, search charges and image requests share one UTC calendar month. Missing usage, cancellation or failed settlement can leave the full reservation in place. Calls may pause early when the remaining balance cannot cover a reservation. This app estimate excludes other clients, charges before rollout and infrastructure costs. Review provider pricing when changing models.
 
 ## Local chat history
 
@@ -22,7 +36,7 @@ After reopening a chat, select an artifact card to view its saved content. A new
 
 Drag the divider between chat and canvas, or focus it and use the left and right arrow keys. Double-click or press Enter to restore the 55% canvas width. The browser remembers the desktop sidebar and split preferences. On phones, the canvas opens full screen.
 
-History is not synced between devices. Anyone using the same browser profile can see it. Clearing site data removes saved conversations and drafts. Sending a message still sends its conversation context to the configured AI service. File attachments retain their existing upload URLs, and deleting a conversation does not delete previously uploaded files.
+History is not synced between devices. Anyone using the same browser profile can see it. Clearing site data removes saved conversations and drafts. Sending a message still sends its conversation context to the configured AI service. New image data is stored as binary Blobs in the images store and removed with its chat. Older public attachment URLs still work and deleting a local chat leaves those legacy remote files untouched. Download important images separately in case browser storage is cleared or evicted.
 
 Run `npm test` for the storage regression tests.
 

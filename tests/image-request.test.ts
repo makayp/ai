@@ -1,3 +1,5 @@
+import { NextRequest } from 'next/server';
+import { Redis } from '@upstash/redis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
@@ -12,12 +14,12 @@ const user: UIMessage = {
   parts: [{ type: 'text', text: 'Draw a blue sky' }],
 };
 
-test('image generation requires a fresh, explicit text-only submission', async () => {
+test('image generation requires a fresh, explicit submission through the shortcut', async () => {
   assert.equal(imageRequest(user, 'submit-message', undefined), undefined);
   assert.equal(imageRequest(user, 'regenerate-message', true), undefined);
   assert.equal(imageRequest({ ...user, metadata: {} }, 'submit-message', true), undefined);
   assert.equal(imageRequest({ ...user, role: 'assistant' }, 'submit-message', true), undefined);
-  const send = (body: unknown) => POST(new Request('http://localhost/api/image', {
+  const send = (body: unknown) => POST(new NextRequest('http://localhost/api/image', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }));
   for (const body of [{ prompt: 'sky' }, { action: 'generate-image', prompt: ' ' },
@@ -27,6 +29,8 @@ test('image generation requires a fresh, explicit text-only submission', async (
 });
 
 test('one image call, local file persistence and no image bytes in chat follow-ups', async t => {
+  process.env.AIPRO_COOKIE_SECRET = 'mock-secret';
+  t.mock.method(Redis, 'fromEnv', () => ({ eval: async () => 1 }));
   process.env.OPENAI_API_KEY = 'mock-key';
   const provider = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     const data = JSON.parse(String(init.body));
@@ -39,7 +43,7 @@ test('one image call, local file persistence and no image bytes in chat follow-u
   });
   const transport = new DefaultChatTransport({
     prepareSendMessagesRequest: ({ messages, trigger, body }) => imageRequest(messages.at(-1), trigger, body?.imageRequest)!,
-    fetch: async (api, init) => POST(new Request('http://localhost' + String(api), init)),
+    fetch: async (api, init) => POST(new NextRequest('http://localhost' + String(api), init as ConstructorParameters<typeof NextRequest>[1])),
   });
   const stream = await transport.sendMessages({
     trigger: 'submit-message', messages: [user], chatId: 'image', body: { imageRequest: true },

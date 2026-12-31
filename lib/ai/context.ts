@@ -4,11 +4,11 @@ import { isArtifactResult } from './artifacts';
 // Replay only visible content and saved artifacts. Old provider tool IDs and
 // reasoning metadata need not be valid in a new Responses API session.
 export function conversationContext(messages: UIMessage[]) {
-  const history = messages.map(({ role, parts }) => {
+  const history = messages.map(({ role, parts }, index) => {
     const content: UIMessage['parts'] = [];
     for (const part of parts) {
       if (part.type === 'text') content.push({ type: 'text', text: part.text });
-      if (role === 'user' && part.type === 'file') {
+      if (role === 'user' && part.type === 'file' && index === messages.length - 1) {
         content.push({ type: 'file', mediaType: part.mediaType, url: part.url, filename: part.filename });
       }
       if (

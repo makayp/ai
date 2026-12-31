@@ -1,3 +1,4 @@
+import { restoreImages, splitImages } from './local-images';
 import type { UIMessage } from 'ai';
 import { messageText, restoreMessage } from './ai/messages';
 import { type Artifact } from './ai/artifacts';
@@ -7,6 +8,7 @@ export type StoredChat = { id: string; messages: UIMessage[] };
 
 // Keep a small index for the sidebar. IndexedDB structured-clones messages, so
 // Date, attachment metadata, tool results, and revision order all survive.
+const IMAGES = 'images';
 const INDEX = 'summaries';
 const CHATS = 'conversations';
 let opening: Promise<IDBDatabase> | undefined;
@@ -14,11 +16,12 @@ let opening: Promise<IDBDatabase> | undefined;
 function database() {
   if (!opening) {
     opening = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('aipro-chat-history', 1);
+      const request = indexedDB.open('aipro-chat-history', 2);
       request.onupgradeneeded = () => {
         for (const name of [INDEX, CHATS]) {
-          request.result.createObjectStore(name, { keyPath: 'id' });
+          if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' });
         }
+        request.result.createObjectStore(IMAGES, { keyPath: ['chatId', 'key'] }).createIndex('chat', 'chatId');
       };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
@@ -52,20 +55,30 @@ export async function listChats() {
 }
 
 export async function loadChat(id: string) {
-  const chat = await read<StoredChat | undefined>(CHATS, (store) => store.get(id));
-  if (chat) chat.messages = chat.messages.map(restoreMessage);
+  const tx = (await database()).transaction([CHATS, IMAGES]);
+  const record = tx.objectStore(CHATS).get(id);
+  const files = tx.objectStore(IMAGES).index('chat').getAll(id);
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  const chat: StoredChat | undefined = record.result;
+  if (chat) {
+    chat.messages = chat.messages.map(restoreMessage);
+    await restoreImages(chat.messages, new Map(files.result.map(file => [file.key, file.blob])));
+  }
   return chat;
 }
 
 async function update(
-  action: (index: IDBObjectStore, chats: IDBObjectStore) => void
+  action: (index: IDBObjectStore, chats: IDBObjectStore, images: IDBObjectStore) => void
 ) {
   const db = await database();
   return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction([INDEX, CHATS], 'readwrite');
+    const tx = db.transaction([INDEX, CHATS, IMAGES], 'readwrite');
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error ?? new Error('Storage unavailable'));
-    action(tx.objectStore(INDEX), tx.objectStore(CHATS));
+    action(tx.objectStore(INDEX), tx.objectStore(CHATS), tx.objectStore(IMAGES));
   });
 }
 
@@ -75,10 +88,19 @@ export async function saveChat(id: string, messages: UIMessage[], isNew = false)
   const title = messageText(first).trim().replace(/\s+/g, ' ').slice(0, 80)
     || first.parts.find(p => p.type === 'file')?.filename || 'New chat';
   const summary: ChatSummary = { id, title, updatedAt: Date.now() };
+  const { images, records } = splitImages(messages);
   let saved = false;
-  await update((index, chats) => {
+  await update((index, chats, files) => {
     const write = () => {
-      chats.put({ id, messages });
+      const keys = files.index('chat').getAllKeys(id);
+      keys.onsuccess = () => {
+        for (const key of keys.result) {
+          const name = String((key as IDBValidKey[])[1]);
+          if (!images.delete(name)) files.delete(key);
+        }
+        for (const [key, blob] of images) files.put({ chatId: id, key, blob });
+      };
+      chats.put({ id, messages: records });
       index.put(summary);
       saved = true;
     };
@@ -93,7 +115,9 @@ export async function saveChat(id: string, messages: UIMessage[], isNew = false)
 }
 
 export function removeChat(id: string) {
-  return update((index, chats) => {
+  return update((index, chats, files) => {
+    const keys = files.index('chat').getAllKeys(id);
+    keys.onsuccess = () => keys.result.forEach(key => files.delete(key));
     index.delete(id);
     chats.delete(id);
   });
