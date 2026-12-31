@@ -10,7 +10,7 @@ import {
 } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { NextRequest, NextResponse } from 'next/server';
-import { artifactsPrompt, base } from '@/lib/ai/system-prompts';
+import { orchestratorPrompt } from '@/lib/ai/prompts/orchestrator';
 import { createArtifact } from '@/lib/ai/create-artifact';
 import { CREATE_ARTIFACT_TOOL } from '@/lib/ai/artifacts';
 import { DEFAULT_EFFORT, generationOptions, isEffort, MODEL_ID } from '@/lib/ai/models';
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       const messages = await conversationContext(validated.data);
       const result = streamText({
         model,
-        instructions: `${base}\n${artifactsPrompt}`,
+        instructions: orchestratorPrompt,
         messages,
         ...generationOptions(effort),
         stopWhen: isStepCount(5),

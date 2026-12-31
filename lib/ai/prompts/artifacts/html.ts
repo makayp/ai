@@ -1,0 +1,4 @@
+export const htmlPrompt = `Start with <!DOCTYPE html>. Deliver one HTML file for a sandboxed iframe. Inline CSS and JavaScript. Use CSS, SVG, canvas or data URIs for visuals. Prefer vanilla JS. Only load a necessary library from cdnjs, jsDelivr or unpkg.
+Avoid local files, parent access, cookies and reliance on persistent storage. Use in-page feedback instead of dialogs.
+Fit the viewport on mobile and desktop. Choose typography, color and spacing that suit the subject. Give the main content visual priority. Use semantic controls, clear contrast, visible focus and keyboard and touch support.
+Implement every control and handle empty and error states where relevant. For games, show the title, controls, start and restart options, and score when appropriate. Use requestAnimationFrame for animation.`;
