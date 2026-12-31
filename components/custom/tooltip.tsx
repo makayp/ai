@@ -14,7 +14,7 @@ export default function Tooltip({
 }) {
   return (
     <TooltipProvider>
-      <TooltipPrimitive delayDuration={50}>
+      <TooltipPrimitive delayDuration={350}>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent>
           <p>{content}</p>

@@ -34,6 +34,8 @@ import { useScrollToBottom } from '@/hooks/use-scroll-to-bottom';
 import { draftKey } from '@/hooks/use-chat-history';
 
 type ChatInputProps = {
+  imageMode: boolean;
+  setImageMode: (value: boolean) => void;
   draftId: string | null;
   inputValue: string;
   setInput: (value: string) => void;
@@ -49,6 +51,8 @@ type ChatInputProps = {
 };
 
 function ChatInput({
+  imageMode,
+  setImageMode,
   draftId,
   effort,
   onEffortChange,
@@ -66,7 +70,9 @@ function ChatInput({
   const formRef = useRef<HTMLFormElement>(null);
   const isLoading = status === 'streaming' || status === 'submitted';
 
-  const [imageMode, setImageMode] = React.useState(false);
+  useEffect(() => {
+    if (attachments[0]?.imageId) textareaRef.current?.focus();
+  }, [attachments]);
   const isMobile = useIsMobile();
   const { isAtBottom, scrollToBottom } = useScrollToBottom();
   const initialDraft = useRef(draftKey(draftId));
@@ -151,13 +157,12 @@ function ChatInput({
 
   const removeAttachment = useCallback(
     (index: number) => {
+      if (attachments[index]?.imageId) setImageMode(false);
       setAttachments((currentAttachments) =>
-        currentAttachments.filter(
-          (a) => currentAttachments.indexOf(a) !== index
-        )
+        currentAttachments.filter((_, i) => i !== index)
       );
     },
-    [setAttachments]
+    [attachments, setAttachments, setImageMode]
   );
 
   const handleFileChange = useCallback(
@@ -195,6 +200,7 @@ function ChatInput({
     attachments,
     handleSubmit,
     imageMode,
+    setImageMode,
     isLoading,
     uploadQueue.length,
     rememberDraft,
@@ -364,7 +370,7 @@ function ChatInput({
                     }}
                   >
                     <ImagePlus />
-                    {imageMode && 'Create image ×'}
+                    {imageMode && (attachments.length ? 'Edit image ×' : 'Create image ×')}
                   </Button>
                 </Tooltip>
                 {!imageMode && (

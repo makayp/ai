@@ -12,10 +12,10 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 export type ArtifactStatus = 'streaming' | 'complete' | 'stopped';
 
 export type Artifact = {
-  /** The id of the tool call that produced the artifact. */
+  /** Tool call ID or a stable ID derived from an assistant image part. */
   id: string;
   title: string;
-  kind: ArtifactKind;
+  kind: ArtifactKind | 'image';
   language: string | null;
   content: string;
   status: ArtifactStatus;
@@ -139,7 +139,8 @@ export function getArtifactFilename(
   return `${base}.${extension}`;
 }
 
-export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
+export const ARTIFACT_KIND_LABELS: Record<Artifact['kind'], string> = {
+  image: 'Image',
   document: 'Document',
   code: 'Code',
   html: 'Interactive',

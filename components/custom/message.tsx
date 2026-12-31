@@ -1,3 +1,5 @@
+import { imageId } from '@/lib/ai/image-artifacts';
+import { InlineImage } from './image-artifact';
 import { messageDate } from '@/lib/ai/message-time';
 import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
@@ -88,14 +90,8 @@ function Message({
                 part.type === 'tool-generateImage' && part.state === 'input-available')) && (
                 <p role='status' className='py-3 text-sm text-muted-foreground motion-safe:animate-pulse'>Creating image…</p>
               )}
-              {files.map(file => file.url.startsWith('data:image/') && (
-                <figure key={file.mediaType} className='my-2 w-full max-w-md'>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={file.url} alt='Generated image' className='aspect-square w-full rounded-2xl border' />
-                  <a href={file.url} download='aipro-image.webp' className='inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline'>
-                    Download image
-                  </a>
-                </figure>
+              {files.map((_, index) => (
+                <InlineImage key={index} id={imageId(message.id, index)} />
               ))}
               {showInitialThinking && <ResponseProgress thinking summary='' />}
               {assistantDisplayParts(message.parts).map((part, index) => {
@@ -134,6 +130,8 @@ function Message({
               <MessageActions
                 message={text}
                 date={date}
+                pinned={isLastMessage}
+                imageId={files.length ? imageId(message.id) : undefined}
                 reload={isLastMessage && !imageReply && !files.length ? reload : undefined}
               />
             ) : (

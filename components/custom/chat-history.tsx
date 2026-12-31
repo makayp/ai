@@ -161,6 +161,7 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
   if (docked) {
     return (
       <aside
+        data-canvas-background
         aria-labelledby='history-title'
         className='h-full w-[264px] shrink-0 border-r bg-muted/30 motion-safe:animate-in motion-safe:slide-in-from-left-4 motion-safe:duration-200'
       >

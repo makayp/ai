@@ -13,6 +13,8 @@ import type { Attachment } from '@/lib/ai/messages';
 import { Upload } from 'lucide-react';
 import { DragEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { ImageProvider } from './image-artifact';
+import type { ImageArtifact } from '@/lib/ai/image-artifacts';
 import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import ChatHeader from './chat-header';
@@ -44,7 +46,11 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
 
   const submit = useCallback((text: string, files: Attachment[] = [], generate = false) => {
     return sendMessage({
-      metadata: { ...(generate && { imageRequest: true }), createdAt: new Date().toISOString() },
+      metadata: {
+        ...(generate && { imageRequest: true }),
+        ...(files[0]?.imageId && { imageParentId: files[0].imageId }),
+        createdAt: new Date().toISOString(),
+      },
       text,
       files: files.map(({ name, contentType, url }) => ({
         type: 'file', filename: name, mediaType: contentType ?? 'image/jpeg', url,
@@ -59,6 +65,25 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
   const [uploadQueue, setUploadQueue] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
+
+  const [imageMode, setImageMode] = useState(false);
+  const editImage = useCallback(async (image: ImageArtifact) => {
+    if (attachments.length || uploadQueue.length) {
+      toast.info('Remove the current attachment before editing another image.');
+      return;
+    }
+    const name = 'Image to edit.' + image.mediaType.split('/')[1];
+    let reference: Attachment = { name, url: image.content, contentType: image.mediaType };
+    if (image.content.length > 1_200_000) {
+      const blob = await (await fetch(image.content)).blob();
+      const resized = await localAttachment(new File([blob], name, { type: blob.type }));
+      if (!resized) return;
+      reference = resized;
+    }
+    artifactStore.close();
+    setAttachments([{ ...reference, imageId: image.id }]);
+    setImageMode(true);
+  }, [artifactStore, attachments.length, uploadQueue.length]);
 
   usePersistChat(id, messages, status === 'streaming', artifactStore, stop);
 
@@ -123,54 +148,59 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
 
   return (
     <ArtifactProvider store={artifactStore}>
-      <div className='flex h-dvh min-w-0 flex-1'>
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragEnter={() => setIsDragging(true)}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className='relative flex flex-col h-full flex-1 min-w-0 pb-4'
-        >
-          <ChatHeader onOpenHistory={onOpenHistory} />
+      <ImageProvider messages={messages} edit={editImage} busy={status === 'streaming' || status === 'submitted'}>
+        <div className='flex h-dvh min-w-0 flex-1'>
+          <div
+            data-canvas-background
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragEnter={() => setIsDragging(true)}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className='relative flex flex-col h-full flex-1 min-w-0 pb-4'
+          >
+            <ChatHeader onOpenHistory={onOpenHistory} />
 
-          <Messages
-            chatId={id}
-            append={submit}
-            reasoningEnabled={effort !== 'none'}
-            messages={messages}
-            status={status}
-            error={error}
-            reload={reload}
-          />
+            <Messages
+              chatId={id}
+              append={submit}
+              reasoningEnabled={effort !== 'none'}
+              messages={messages}
+              status={status}
+              error={error}
+              reload={reload}
+            />
 
-          <ChatInput
-            draftId={messages.length ? id : null}
-            effort={effort}
-            onEffortChange={select}
-            inputValue={input}
-            setInput={setInput}
-            status={status}
-            attachments={attachments}
-            setAttachments={setAttachments}
-            stop={handleStop}
-            handleSubmit={submit}
-            uploadQueue={uploadQueue}
-            uploadFiles={uploadFiles}
-          />
+            <ChatInput
+              imageMode={imageMode}
+              setImageMode={setImageMode}
+              draftId={messages.length ? id : null}
+              effort={effort}
+              onEffortChange={select}
+              inputValue={input}
+              setInput={setInput}
+              status={status}
+              attachments={attachments}
+              setAttachments={setAttachments}
+              stop={handleStop}
+              handleSubmit={submit}
+              uploadQueue={uploadQueue}
+              uploadFiles={uploadFiles}
+            />
 
-          {isDragging && (
-            <div className='absolute inset-0 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
-              <Upload className='size-8' />
-              Drop files here to add them to the chat
-            </div>
-          )}
+            {isDragging && (
+              <div className='absolute inset-0 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
+                <Upload className='size-8' />
+                Drop files here to add them to the chat
+              </div>
+            )}
+          </div>
+
+          <ArtifactCanvas />
         </div>
-
-        <ArtifactCanvas />
-      </div>
+      </ImageProvider>
     </ArtifactProvider>
   );
 }

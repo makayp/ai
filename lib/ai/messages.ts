@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai';
 import { CREATE_ARTIFACT_TOOL } from './artifacts';
 
-export type Attachment = { name?: string; url: string; contentType?: string };
+export type Attachment = { imageId?: string; name?: string; url: string; contentType?: string };
 
 export function messageText(message: UIMessage) {
   return message.parts.filter((part) => part.type === 'text').map((part) => part.text).join('');

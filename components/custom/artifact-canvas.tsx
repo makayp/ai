@@ -9,8 +9,8 @@ import {
   getArtifactFilename,
 } from '@/lib/ai/artifacts';
 import { cn } from '@/lib/utils';
-import { AnimatePresence, motion } from 'framer-motion';
-import { CodeXml, Download, Eye, Loader2, RefreshCw, X } from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
+import { CodeXml, Download, Eye, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
 import {
   useCallback,
   useDeferredValue,
@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ImageActions, ImageView } from './image-artifact';
 import HighlightedCode from './highlighted-code';
 import { Button } from '../ui/button';
 import ArtifactKindIcon from './artifact-kind-icon';
@@ -31,7 +32,7 @@ import Tooltip from './tooltip';
 type View = 'preview' | 'code';
 
 /**
- * Side canvas (full-screen sheet on mobile) that displays the active artifact.
+ * The same canvas stays mounted across layout changes, preserving iframe state.
  * Content streams in live; HTML artifacts switch to a sandboxed iframe preview
  * as soon as generation completes.
  */
@@ -41,44 +42,36 @@ export default function ArtifactCanvas() {
   const artifact = useArtifactSelector((state) =>
     state.activeId ? state.artifacts[state.activeId] ?? null : null
   );
+  const [expanded, setExpanded] = useState(false);
   const isOpen = artifact !== null;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setExpanded(false);
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') store.close();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (expanded && !isMobile) setExpanded(false);
+      else store.close();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, store]);
+  }, [isOpen, expanded, isMobile, store]);
 
   return (
     <AnimatePresence initial={false}>
-      {artifact &&
-        (isMobile ? (
-          <motion.aside
-            key='artifact-canvas-mobile'
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className='fixed inset-0 z-50 flex flex-col bg-background [container-type:inline-size] md:hidden'
-          >
-            <CanvasPanel
-              key={artifact.id}
-              artifact={artifact}
-              onClose={store.close}
-            />
-          </motion.aside>
-        ) : (
-          <ResizableCanvas key='artifact-canvas'>
-            <CanvasPanel
-              key={artifact.id}
-              artifact={artifact}
-              onClose={store.close}
-            />
-          </ResizableCanvas>
-        ))}
+      {artifact && (
+        <ResizableCanvas key='artifact-canvas' fullscreen={expanded || isMobile}>
+          <CanvasPanel
+            key={artifact.id}
+            artifact={artifact}
+            onClose={store.close}
+            expanded={expanded}
+            onToggle={isMobile ? undefined : () => setExpanded(value => !value)}
+          />
+        </ResizableCanvas>
+      )}
     </AnimatePresence>
   );
 }
@@ -86,13 +79,19 @@ export default function ArtifactCanvas() {
 function CanvasPanel({
   artifact,
   onClose,
+  expanded,
+  onToggle,
 }: {
   artifact: Artifact;
   onClose: () => void;
+  expanded: boolean;
+  onToggle?: () => void;
 }) {
+  const isImage = artifact.kind === 'image';
+  const sizeLabel = expanded ? 'Exit full screen' : 'Full screen';
   const content = useMemo(
-    () => cleanArtifactContent(artifact.content),
-    [artifact.content]
+    () => isImage ? '' : cleanArtifactContent(artifact.content),
+    [artifact.content, isImage]
   );
   const isStreaming = artifact.status === 'streaming';
   const isHtml = artifact.kind === 'html';
@@ -149,7 +148,7 @@ function CanvasPanel({
           </p>
         </div>
 
-        <div className='flex shrink-0 items-center gap-1'>
+        <div className='flex shrink-0 items-center [@container(min-width:420px)]:gap-1'>
           {isHtml && (
             <div className='mr-1 flex items-center rounded-lg border bg-muted p-0.5'>
               <ViewToggleButton
@@ -191,20 +190,32 @@ function CanvasPanel({
             </Tooltip>
           )}
 
-          {!isStreaming && content && <Copy text={content} className='size-8' />}
+          {isImage ? <ImageActions id={artifact.id} /> : (
+            <>
+              {!isStreaming && content && <Copy text={content} className='size-8' />}
 
-          <Tooltip content='Download'>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Download'
-              className='size-8 text-gray-700'
-              onClick={handleDownload}
-              disabled={isStreaming}
-            >
-              <Download />
-            </Button>
-          </Tooltip>
+              <Tooltip content='Download'>
+                <Button
+                  size='icon'
+                  variant='ghost'
+                  aria-label='Download'
+                  className='size-8 text-gray-700'
+                  onClick={handleDownload}
+                  disabled={isStreaming}
+                >
+                  <Download />
+                </Button>
+              </Tooltip>
+            </>
+          )}
+          {onToggle && (
+            <Tooltip content={sizeLabel}>
+              <Button variant='ghost' size='icon' aria-label={sizeLabel}
+                className='size-8 text-gray-700' onClick={onToggle}>
+                {expanded ? <Minimize2 /> : <Maximize2 />}
+              </Button>
+            </Tooltip>
+          )}
 
           <Tooltip content='Close'>
             <Button
@@ -221,7 +232,9 @@ function CanvasPanel({
       </header>
 
       <div className='relative min-h-0 flex-1'>
-        {isStreaming && content.length === 0 ? (
+        {isImage ? (
+          <ImageView id={artifact.id} />
+        ) : isStreaming && content.length === 0 ? (
           <div className='flex h-full items-center justify-center gap-2 text-sm text-muted-foreground'>
             <Loader2 className='size-4 animate-spin' />
             <span className='animate-pulse'>Starting…</span>

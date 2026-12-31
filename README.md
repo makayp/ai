@@ -20,6 +20,10 @@ Ask Luna directly for an image or select **Create image** for a single request o
 
 New attachments stay in the browser until sent. The composer accepts up to three JPEG, PNG or WebP inputs of at most 5 MiB each and reduces large inputs to at most 1,600 pixels per side and 750 KB each. Requests over 4.3 MB are rejected locally. The backend forwards current images to OpenAI for processing. Reattach an earlier image to use it again.
 
+Generated images stay inline until selected. Open an image for zoom, pan, actual size and fit controls. **Edit image** attaches that version to the composer. Sending the edit generates a new version in the same chat. The version arrows switch between related images, including after a reload.
+
+On desktop, **Full screen** expands any canvas across the app. Press Escape to return to the split view. Website previews keep their state as the layout changes. On mobile the canvas already uses the full viewport.
+
 ## Usage controls
 
 Daily counters use UTC and apply in order to a signed browser cookie, a hashed IP address and the whole app. Both image paths share the same allowance. The original IP middleware still applies across endpoints.

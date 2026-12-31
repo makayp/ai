@@ -47,7 +47,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
 
   // Streaming tool inputs can contain partial enum values such as "doc".
   const kind = result?.kind ?? liveKind ?? args.kind;
-  if (!kind || !ARTIFACT_KINDS.includes(kind)) return null;
+  if (!kind || kind === 'image' || !ARTIFACT_KINDS.includes(kind)) return null;
 
   const title = result?.title ?? liveTitle ?? args.title ?? 'Untitled';
   const language = result?.language ?? liveLanguage ?? null;

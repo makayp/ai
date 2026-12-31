@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion, useIsPresent } from 'framer-motion';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useLayoutPreference } from '@/hooks/use-layout-preference';
 
@@ -8,7 +8,8 @@ const MIN_CHAT = 360;
 const MIN_CANVAS = 384;
 const DEFAULT_SHARE = 0.55;
 
-export default function ResizableCanvas({ children }: { children: ReactNode }) {
+export default function ResizableCanvas({ children, fullscreen }: { children: ReactNode; fullscreen: boolean }) {
+  const present = useIsPresent();
   const panel = useRef<HTMLElement>(null);
   const [available, setAvailable] = useState(MIN_CHAT + MIN_CANVAS);
   const [saved, save] = useLayoutPreference<number>('aipro:canvas-share', DEFAULT_SHARE);
@@ -17,6 +18,18 @@ export default function ResizableCanvas({ children }: { children: ReactNode }) {
   const max = Math.max(MIN_CANVAS, available - MIN_CHAT);
   const clamp = (width: number) => Math.min(max, Math.max(MIN_CANVAS, Math.round(width)));
   const width = clamp(share * available);
+
+  useLayoutEffect(() => {
+    if (!fullscreen || !present) return;
+    const background = Array.from(document.querySelectorAll<HTMLElement>('[data-canvas-background]'));
+    const previous = document.activeElement;
+    background.forEach(el => { el.inert = true; });
+    if (!panel.current?.contains(previous)) panel.current?.focus({ preventScroll: true });
+    return () => {
+      background.forEach(el => { el.inert = false; });
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [fullscreen, present]);
 
   // The docked history takes space from the split without resizing the window.
   useLayoutEffect(() => {
@@ -36,8 +49,11 @@ export default function ResizableCanvas({ children }: { children: ReactNode }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      style={{ width, maxWidth: `calc(100% - ${MIN_CHAT}px)` }}
-      className='relative hidden h-full shrink-0 bg-background md:block'
+      tabIndex={-1}
+      style={fullscreen ? undefined : { width, maxWidth: `calc(100% - ${MIN_CHAT}px)` }}
+      className={fullscreen
+        ? 'fixed inset-0 z-40 bg-background outline-none'
+        : 'relative h-full shrink-0 bg-background outline-none'}
     >
       <div
         role='separator'
@@ -49,7 +65,7 @@ export default function ResizableCanvas({ children }: { children: ReactNode }) {
         aria-valuenow={width}
         aria-valuetext={`${width} pixels wide`}
         title='Drag or use arrow keys to resize. Double-click to reset.'
-        className='group absolute inset-y-0 left-0 z-30 flex w-4 -translate-x-1/2 touch-none cursor-col-resize select-none items-center justify-center outline-none'
+        className={fullscreen ? 'hidden' : 'group absolute inset-y-0 left-0 z-30 flex w-4 -translate-x-1/2 touch-none cursor-col-resize select-none items-center justify-center outline-none'}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);

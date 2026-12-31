@@ -39,10 +39,14 @@ const cached = new WeakMap<ImagePart, { key: string; blob: Blob }>();
 // A new file part gets its own key, including when a reply is regenerated.
 export function splitImages(messages: UIMessage[]) {
   const images = new Map<string, Blob>();
+  // An edit reuses a generated file as its input. Store identical bytes once.
+  const keysByUrl = new Map<string, string>();
   const records = messages.map(message => ({
     ...message,
     parts: message.parts.map(part => {
       if (part.type !== 'file' || !part.url.startsWith('data:image/')) return part;
+      const existing = keysByUrl.get(part.url);
+      if (existing) return { ...part, url: 'local-image:' + existing };
       let stored = cached.get(part);
       if (!stored) {
         const raw = atob(part.url.slice(part.url.indexOf(',') + 1));
@@ -52,6 +56,7 @@ export function splitImages(messages: UIMessage[]) {
         cached.set(part, stored);
       }
       images.set(stored.key, stored.blob);
+      keysByUrl.set(part.url, stored.key);
       return { ...part, url: 'local-image:' + stored.key };
     }),
   }));
@@ -59,12 +64,15 @@ export function splitImages(messages: UIMessage[]) {
 }
 
 export async function restoreImages(messages: UIMessage[], images: Map<string, Blob>) {
+  const urls = new Map<string, Promise<string>>();
   await Promise.all(messages.flatMap(message => message.parts.map(async part => {
     if (part.type !== 'file' || !part.url.startsWith('local-image:')) return;
     const key = part.url.slice('local-image:'.length);
     const blob = images.get(key);
     if (!blob) throw new Error('Missing local image');
-    part.url = await imageDataUrl(blob);
+    const url = urls.get(key) ?? imageDataUrl(blob);
+    urls.set(key, url);
+    part.url = await url;
     cached.set(part, { key, blob });
   })));
 }
