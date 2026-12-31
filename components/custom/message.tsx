@@ -3,8 +3,8 @@ import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import ReactMarkdown from 'react-markdown';
-import { motion } from 'framer-motion';
-import { isLeadingSummary, summaryTitle } from '@/lib/ai/progress';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { assistantDisplayParts, summaryTitle } from '@/lib/ai/progress';
 import { ChevronDown, Brain } from 'lucide-react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import ArtifactCard from './artifact-card';
@@ -83,7 +83,7 @@ function Message({
           <div className='group/message flex flex-col w-full'>
             <article className='flex flex-col w-full overflow-hidden'>
               {showInitialThinking && <ResponseProgress thinking summary='' />}
-              {message.parts.map((part, index) => {
+              {assistantDisplayParts(message.parts).map((part, index) => {
                 if (part.type === 'reasoning') {
                   const streaming = isLoading && part.state === 'streaming';
                   return (
@@ -91,14 +91,9 @@ function Message({
                       key={`summary-${part.id ?? index}-${streaming}`}
                       thinking={streaming}
                       summary={part.text.trim()}
-                      autoExpand={isLeadingSummary(message.parts, index)}
+                      autoExpand={index === 0}
                     />
                   );
-                }
-
-                // Previously saved replies have one combined summary.
-                if (part.type === 'data-summary' && typeof part.data === 'string') {
-                  return <ResponseProgress key={`legacy-${index}`} thinking={false} summary={part.data} />;
                 }
 
                 if (part.type === 'text') {
@@ -149,6 +144,7 @@ function ResponseProgress({
 }) {
   // Each section owns its toggle. Only that section's end resets it.
   const [expanded, setExpanded] = useState(thinking && autoExpand);
+  const reduceMotion = useReducedMotion();
   const panelId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -175,8 +171,19 @@ function ResponseProgress({
         onClick={() => setExpanded(open => !open)}
       >
         <Brain className='size-4 shrink-0' aria-hidden />
-        <span className={cn('truncate', thinking && 'motion-safe:animate-pulse')}>
-          {label}
+        <span className={cn('relative min-w-0 overflow-hidden text-left', thinking && 'motion-safe:animate-pulse')}>
+          <AnimatePresence initial={false} mode='popLayout'>
+            <motion.span
+              key={label}
+              className='block truncate'
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: reduceMotion ? 0 : 0.16 }}
+            >
+              {label}
+            </motion.span>
+          </AnimatePresence>
         </span>
         {summary && (
           <ChevronDown

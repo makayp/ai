@@ -10,7 +10,7 @@ import {
 import { loadChat, saveChat, snapshotMessages } from '../lib/chat-history';
 import { conversationContext } from '../lib/ai/context';
 import { messageText } from '../lib/ai/messages';
-import { isLeadingSummary, reportProgress, withoutSummaries } from '../lib/ai/progress';
+import { assistantDisplayParts, reportProgress, summaryTitle, withoutSummaries } from '../lib/ai/progress';
 import { generationOptions } from '../lib/ai/models';
 
 function recorder() {
@@ -44,6 +44,7 @@ test('a section ends before any answer text arrives and closes only once', async
   onChunk({ chunk: { type: 'reasoning-delta', id: 'a', text: 'Checking' } });
   onChunk({ chunk: { type: 'reasoning-delta', id: 'a', text: ' dates' } });
   onChunk({ chunk: { type: 'reasoning-end', id: 'a' } });
+  onChunk({ chunk: { type: 'text-start' } });
   assert.deepEqual(chunks.map(c => c.type), [
     'reasoning-start', 'reasoning-delta', 'reasoning-delta', 'reasoning-end',
   ]);
@@ -56,8 +57,35 @@ test('a section ends before any answer text arrives and closes only once', async
   assert.equal(parts.length, 1);
   assert.ok(parts[0].type === 'reasoning' && parts[0].state === 'done');
   assert.equal(parts[0].text, 'Checking dates');
-  assert.ok(isLeadingSummary(parts, 0));
+  assert.equal(assistantDisplayParts(parts)[0], parts[0]);
   assert.equal(generationOptions('high').providerOptions.openai.reasoningSummary, 'auto');
+});
+
+test('paragraphs share one live section and switch titles only after complete headings', async () => {
+  const { chunks, writer } = recorder();
+  const onChunk = reportProgress(writer, 'high');
+  for (const [id, deltas] of [
+    ['a:0', ['**Planning**\nFirst']],
+    ['a:1', ['**Writ', 'ing**\nSecond']],
+  ] as const) {
+    onChunk({ chunk: { type: 'reasoning-start', id } });
+    for (const text of deltas) onChunk({ chunk: { type: 'reasoning-delta', id, text } });
+    onChunk({ chunk: { type: 'reasoning-end', id } });
+  }
+  assert.equal(chunks.some(chunk => chunk.type === 'reasoning-end'), false);
+  onChunk({ chunk: { type: 'tool-input-start' } });
+  const updates = await readReply(chunks);
+  const sections = updates.map(update => {
+    assert.equal(update.parts.length, 1);
+    const part = update.parts[0];
+    assert.ok(part.type === 'reasoning');
+    return part;
+  });
+  assert.equal(new Set(sections.map(part => part.id)).size, 1);
+  assert.deepEqual(sections.map(part => summaryTitle(part.text)), ['', 'Planning', 'Planning', 'Writing', 'Writing']);
+  assert.ok(sections.slice(0, -1).every(part => part.state === 'streaming'));
+  assert.equal(sections.at(-1)?.state, 'done');
+  assert.equal(sections.at(-1)?.text, '**Planning**\nFirst\n\n**Writing**\nSecond');
 });
 
 test('chat and canvas reasoning keep their own positions, state and text across reloads', async () => {
@@ -89,7 +117,6 @@ test('chat and canvas reasoning keep their own positions, state and text across 
   const summaries = parts.filter(p => p.type === 'reasoning');
   assert.deepEqual(summaries.map(p => p.text), ['First summary', 'Canvas summary', 'Final summary']);
   assert.equal(new Set(summaries.map(p => p.id)).size, 3);
-  assert.deepEqual([0,3,4].map(i => isLeadingSummary(parts, i)), [true,false,false]);
   const partial = updates.find(m => m.parts[3]?.type === 'reasoning' && m.parts[3].state === 'streaming')!;
   assert.ok(partial.parts[0].type === 'reasoning' && partial.parts[0].state === 'done');
   const checkpoint = snapshotMessages([partial])[0].parts[3];
@@ -102,14 +129,28 @@ test('chat and canvas reasoning keep their own positions, state and text across 
   const saved = await loadChat('ordered');
   assert.ok(saved);
   assert.deepEqual(saved.messages[1].parts, parts);
+  const display = assistantDisplayParts(saved.messages[1].parts);
+  assert.deepEqual(display.map(p => p.type), ['reasoning', 'text', 'tool-createArtifact', 'reasoning', 'text']);
+  assert.ok(display[3].type === 'reasoning');
+  assert.equal(display[3].text, 'Canvas summary\n\nFinal summary');
+  assert.equal(display[3].id, summaries[1].id);
+  assert.deepEqual(saved.messages[1].parts, parts);
   assert.equal(messageText(saved.messages[1]), 'First answerAll done');
   assert.deepEqual(withoutSummaries(saved.messages)[1].parts.map(p => p.type), ['text','tool-createArtifact','text']);
   assert.ok(!JSON.stringify(await conversationContext(saved.messages)).includes('summary'));
 });
 
-test('a summary after visible text is not a leading summary', () => {
-  assert.equal(isLeadingSummary([{type:'step-start'}, {type:'text',text:'Here we go'}], 2), false);
-  assert.equal(isLeadingSummary([{type:'step-start'}], 1), true);
+test('invisible steps and blank text do not split a summary, visible text does', () => {
+  const display = assistantDisplayParts([
+    {type:'step-start'}, {type:'data-summary',data:'Older'},
+    {type:'text',text:'Here we go'}, {type:'reasoning',id:'first',text:'One',state:'done'},
+    {type:'step-start'}, {type:'text',text:'  '},
+    {type:'reasoning',id:'next',text:'Two',state:'streaming'},
+  ]);
+  assert.deepEqual(display, [
+    {type:'reasoning',text:'Older',state:'done'}, {type:'text',text:'Here we go'},
+    {type:'reasoning',id:'first',text:'One\n\nTwo',state:'streaming'},
+  ]);
 });
 
 test('old combined summaries stay readable and out of further requests', async () => {

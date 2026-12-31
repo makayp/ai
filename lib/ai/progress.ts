@@ -13,13 +13,32 @@ export function summaryTitle(text: string) {
   return title;
 }
 
-// The leading summary opens while streaming. A summary that follows another
-// section, an answer or a tool stays compact, even if that tool is a canvas.
-export function isLeadingSummary(parts: UIMessage['parts'], index: number) {
-  return parts.slice(0, index).every(part =>
-    part.type === 'step-start' ||
-    ((part.type === 'reasoning' || part.type === 'text') && !part.text.trim())
-  );
+// Older chats and separate model calls can emit several parts for a single
+// visible section. Combine them for display without changing saved messages.
+export function assistantDisplayParts(parts: UIMessage['parts']) {
+  const result: UIMessage['parts'] = [];
+  for (const part of parts) {
+    if (part.type === 'tool-createArtifact' || (part.type === 'text' && part.text.trim())) {
+      result.push(part);
+      continue;
+    }
+    const summary = part.type === 'data-summary' && typeof part.data === 'string'
+      ? { type: 'reasoning' as const, text: part.data, state: 'done' as const }
+      : part;
+    if (summary.type !== 'reasoning') continue;
+
+    const previous = result.at(-1);
+    if (previous?.type === 'reasoning') {
+      result[result.length - 1] = {
+        ...previous,
+        text: [previous.text, summary.text].filter(Boolean).join('\n\n'),
+        state: summary.state,
+      };
+    } else {
+      result.push(summary);
+    }
+  }
+  return result;
 }
 
 // Both the old data-summary and the new per-section parts are display only.
@@ -35,7 +54,7 @@ export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
 // Forward only OpenAI's public summary text, without provider metadata. The
 // SDK appends each start to the current position and updates that part by ID.
 export function reportProgress(writer: UIMessageStreamWriter, effort: Effort) {
-  let active: { source?: string; id: string } | undefined;
+  let active: { source?: string; id: string; hasText: boolean; paragraphEnded: boolean } | undefined;
 
   function finish() {
     if (!active) return;
@@ -43,29 +62,36 @@ export function reportProgress(writer: UIMessageStreamWriter, effort: Effort) {
     active = undefined;
   }
 
-  function begin(source?: string) {
-    if (active && (!source || active.source === source)) return active.id;
-    finish();
-    // Nested artifact calls may use the same upstream IDs as the outer call.
-    const id = crypto.randomUUID();
-    active = { source, id };
-    writer.write({ type: 'reasoning-start', id });
-    return id;
+  function begin() {
+    if (!active) {
+      // Nested artifact calls may use the same upstream IDs as the outer call.
+      active = { id: crypto.randomUUID(), hasText: false, paragraphEnded: false };
+      writer.write({ type: 'reasoning-start', id: active.id });
+    }
+    return active;
   }
 
   return ({ chunk }: { chunk: { type: string; id?: string; text?: string } }) => {
     if (effort === 'none') return;
     switch (chunk.type) {
       case 'reasoning-start':
-        begin(chunk.id);
+        begin();
         break;
       case 'reasoning-delta':
         if (chunk.text) {
-          writer.write({ type: 'reasoning-delta', id: begin(chunk.id), delta: chunk.text });
+          const section = begin();
+          const newParagraph = section.paragraphEnded || section.source !== chunk.id;
+          const separator = section.hasText && newParagraph ? '\n\n' : '';
+          writer.write({ type: 'reasoning-delta', id: section.id, delta: separator + chunk.text });
+          section.source = chunk.id;
+          section.hasText = true;
+          section.paragraphEnded = false;
         }
         break;
       case 'reasoning-end':
-        if (!chunk.id || active?.source === chunk.id) finish();
+        // OpenAI ends each paragraph separately. Wait for the next kind of
+        // output before closing the section so its toggle never resets mid-run.
+        if (active) active.paragraphEnded = true;
         break;
       case 'text-start':
       case 'text-delta':
