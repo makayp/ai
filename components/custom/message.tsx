@@ -159,10 +159,8 @@ function ResponseProgress({
   }, [summary, thinking, expanded]);
 
   if (!thinking && !summary) return null;
-  const title = summaryTitle(summary);
-  const label = title && (thinking || !expanded)
-    ? title
-    : thinking ? 'Thinking…' : 'Reasoning summary';
+  const title = thinking ? summaryTitle(summary) : '';
+  const label = thinking ? title || 'Thinking…' : 'Reasoning summary';
 
   return (
     <div className='mb-3 text-sm text-muted-foreground [&:not(:first-child)]:mt-3'>
