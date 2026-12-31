@@ -1,6 +1,5 @@
 import type { ChatStatus } from 'ai';
-import { useLayoutEffect, useState } from 'react';
-import { useScrollToBottom } from './use-scroll-to-bottom';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 interface UseMessagesContainerProps {
   chatId: string;
@@ -13,9 +12,23 @@ export function useMessagesContainer({
   status,
   shouldScrollToBottom = true,
 }: UseMessagesContainerProps) {
-  const { isAtBottom, setIsAtBottom, scrollToBottom, containerRef, endRef } =
-    useScrollToBottom();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  useLayoutEffect(() => {
+    const end = endRef.current;
+    if (!end) return;
+    const observer = new IntersectionObserver(([entry]) => setIsAtBottom(entry.isIntersecting), {
+      root: containerRef.current,
+    });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, []);
 
+  const scrollToBottom = () => {
+    const element = containerRef.current;
+    element?.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+  };
   const [isMessageSent, setIsMessageSent] = useState(false);
 
   useLayoutEffect(() => {
@@ -38,7 +51,6 @@ export function useMessagesContainer({
     endRef,
     isMessageSent,
     isAtBottom,
-    setIsAtBottom,
     scrollToBottom,
   };
 }

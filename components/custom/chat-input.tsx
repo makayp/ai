@@ -7,7 +7,6 @@ import type { Effort } from '@/lib/ai/models';
 import type { Attachment } from '@/lib/ai/messages';
 import {
   ImagePlus,
-  ArrowDown,
   ArrowUpIcon,
   Plus,
   StopCircle,
@@ -29,8 +28,6 @@ import PreviewAttachment from './preview-attachment';
 import { cn } from '@/lib/utils';
 import Tooltip from './tooltip';
 import { ReasoningMenu } from './reasoning-menu';
-import { AnimatePresence, motion } from 'framer-motion';
-import { useScrollToBottom } from '@/hooks/use-scroll-to-bottom';
 import { draftKey } from '@/hooks/use-chat-history';
 
 type ChatInputProps = {
@@ -74,7 +71,6 @@ function ChatInput({
     if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
   }, [attachments]);
   const isMobile = useIsMobile();
-  const { isAtBottom, scrollToBottom } = useScrollToBottom();
   const initialDraft = useRef(draftKey(draftId));
 
   const adjustHeight = () => {
@@ -115,7 +111,7 @@ function ChatInput({
     const callback = (event: KeyboardEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('input, textarea, button, dialog, [role="menu"], [contenteditable]')
+        event.target.closest('input, textarea, button, a, dialog, [role="menu"], [contenteditable]')
       ) return;
       if (
         textareaRef.current &&
@@ -171,7 +167,7 @@ function ChatInput({
 
       await uploadFiles(files);
 
-      fileInputRef.current!.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
     },
     [uploadFiles]
   );
@@ -212,34 +208,6 @@ function ChatInput({
 
   return (
     <div className='relative'>
-      <AnimatePresence>
-        {!isAtBottom && (
-          <motion.span
-            initial={{ opacity: 0, top: -30 }}
-            animate={{ opacity: 1, top: -50 }}
-            exit={{ opacity: 0, top: -30, transition: { duration: 0.2 } }}
-            transition={{
-              duration: 0.2,
-              type: 'spring',
-              stiffness: 200,
-              damping: 10,
-            }}
-            className='absolute z-20 rounded-full left-1/2 -translate-x-1/2 top-full'
-          >
-            <Button
-              variant='outline'
-              size='icon'
-              className='rounded-full'
-              onClick={() => {
-                console.log('Scroll to bottom');
-                scrollToBottom();
-              }}
-            >
-              <ArrowDown />
-            </Button>
-          </motion.span>
-        )}
-      </AnimatePresence>
       <div
         className={cn(
           'flex flex-col gap-2 w-[calc(100%-32px)] sm:w-[calc(100%-70px)] max-w-3xl mx-auto z-50',

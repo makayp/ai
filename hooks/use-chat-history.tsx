@@ -11,7 +11,8 @@ import {
 } from '@/lib/chat-history';
 import { toast } from 'sonner';
 import { generateRandomUUID } from '@/lib/utils';
-import type { UIMessage } from 'ai';
+import type { ChatStatus, UIMessage } from 'ai';
+import { useRouter } from 'next/navigation';
 import {
   createContext,
   useCallback,
@@ -29,20 +30,19 @@ type History = {
   activeId: string | null;
   isLoading: boolean;
   storageError: string | null;
-  openChat(id: string): void;
+  running: ReadonlyMap<string, StoredChat>;
+  setRunning(chat: StoredChat, busy: boolean): void;
+  selectRoute(id: string | null): void;
   newChat(): void;
   deleteChat(id: string): Promise<void>;
-  persist(id: string, messages: UIMessage[], first: boolean): void;
+  persist(id: string, messages: UIMessage[], first: boolean, updatedAt: number): void;
 };
 
 const HistoryContext = createContext<History | null>(null);
 const unavailable = 'Could not save chat history in this browser. Check site storage and available space.';
 
-function setChatUrl(id: string | null, replace = false) {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set('chat', id);
-  else url.searchParams.delete('chat');
-  window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
+export function chatPath(id: string) {
+  return '/chat/' + encodeURIComponent(id);
 }
 
 export function draftKey(id: string | null) {
@@ -50,11 +50,24 @@ export function draftKey(id: string | null) {
 }
 
 export function ChatHistoryProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [isLoading, setLoading] = useState(true);
   const [current, setCurrent] = useState<StoredChat | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const active = useRef<string | null>(null);
   const deleted = useRef(new Set<string>());
+  const live = useRef(new Map<string, StoredChat>());
+  const [running, publishRunning] = useState<ReadonlyMap<string, StoredChat>>(live.current);
+
+  const setRunning = useCallback((chat: StoredChat, busy: boolean) => {
+    if (live.current.has(chat.id) === busy || (busy && deleted.current.has(chat.id))) return;
+    const next = new Map(live.current);
+    if (busy) next.set(chat.id, chat);
+    else next.delete(chat.id);
+    live.current = next;
+    publishRunning(next);
+  }, []);
 
   const start = useCallback(() => {
     const id = generateRandomUUID();
@@ -62,39 +75,55 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
     setCurrent({ id, messages: [] });
   }, []);
 
-  const navigate = useCallback(async (id: string | null) => {
-    if (!id) return start();
+  const selectRoute = useCallback(async (id: string | null) => {
+    if (!id) {
+      const legacy = new URLSearchParams(location.search).get('chat');
+      if (legacy) {
+        router.replace(chatPath(legacy), { scroll: false });
+        return;
+      }
+      return start();
+    }
     if (active.current === id) return;
     active.current = id;
-    setCurrent(null);
+    const session = live.current.get(id);
+    if (session) return setCurrent(session);
     try {
+      // Keep the current UI until the next record is ready. A newer navigation
+      // always wins, including back/forward during a slow image load.
       const chat = await loadChat(id);
-      // A more recent back/forward action may have won the race.
       if (active.current !== id) return;
-      if (chat) return setCurrent(chat);
-      setChatUrl(null, true);
+      if (chat && !deleted.current.has(id)) return setCurrent(chat);
     } catch {
       if (active.current !== id) return;
       setStorageError(unavailable);
     }
-    start();
-  }, [start]);
+    router.replace('/', { scroll: false });
+  }, [router, start]);
 
   useEffect(() => {
-    const restore = () => navigate(new URLSearchParams(location.search).get('chat'));
-    restore();
-    listChats().then(setChats).catch(() => setStorageError(unavailable));
-    window.addEventListener('popstate', restore);
-    return () => window.removeEventListener('popstate', restore);
-  }, [navigate]);
+    let cancelled = false;
+    listChats().then(list => {
+      if (!cancelled) setChats(list);
+    }).catch(() => {
+      if (!cancelled) setStorageError(unavailable);
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
-  const persist = useCallback((id: string, messages: UIMessage[], first: boolean) => {
+  const persist = useCallback((id: string, messages: UIMessage[], first: boolean, updatedAt: number) => {
     if (deleted.current.has(id)) return;
-    saveChat(id, messages, first).then((saved) => {
+    saveChat(id, messages, first, updatedAt).then((saved) => {
       if (!saved || deleted.current.has(id)) return;
       setStorageError(null);
-      if (first && active.current === id) setChatUrl(id, true);
-      setChats((previous) => [saved, ...previous.filter((chat) => chat.id !== id)]);
+      if (first && active.current === id) router.replace(chatPath(id), { scroll: false });
+      setChats(previous => {
+        // Streaming checkpoints update storage without moving sidebar entries.
+        if (previous.some(c => c.id === id && c.updatedAt === saved.updatedAt && c.title === saved.title)) return previous;
+        return [saved, ...previous.filter(c => c.id !== id)].sort((a, b) => b.updatedAt - a.updatedAt);
+      });
     }).catch(error => {
       const warning = error?.name === 'QuotaExceededError'
         ? 'Browser storage is full. Download important images and free up space to save this chat.'
@@ -102,21 +131,15 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
       setStorageError(warning);
       toast.error(warning, { id: 'chat-storage' });
     });
-  }, []);
+  }, [router]);
 
   function newChat() {
     // A draft with no messages has no history entry.
     try {
       localStorage.removeItem(draftKey(null));
     } catch { /* Local storage can be disabled independently of IndexedDB. */ }
-    if (new URLSearchParams(location.search).has('chat')) setChatUrl(null);
-    start();
-  }
-
-  function openChat(id: string) {
-    if (active.current === id || deleted.current.has(id)) return;
-    setChatUrl(id);
-    navigate(id);
+    if (location.pathname === '/' && !location.search) start();
+    else router.push('/', { scroll: false });
   }
 
   async function deleteChat(id: string) {
@@ -131,17 +154,16 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(draftKey(id));
     } catch { /* The conversation has already been deleted. */ }
     setChats((previous) => previous.filter((chat) => chat.id !== id));
-    if (active.current === id) {
-      setChatUrl(null, true);
-      start();
-    }
+    const session = live.current.get(id);
+    if (session) setRunning(session, false);
+    if (active.current === id) router.replace('/', { scroll: false });
   }
 
   return (
     <HistoryContext.Provider
       value={{
         chats, current, activeId: current?.id ?? null,
-        isLoading: !current, storageError, newChat, openChat, deleteChat, persist,
+        isLoading, storageError, newChat, selectRoute, deleteChat, persist, running, setRunning,
       }}
     >
       {children}
@@ -156,16 +178,19 @@ export function useChatHistory() {
 }
 
 // Save submissions and final messages immediately. Checkpoint long streams
-// periodically and flush the latest partial answer before leaving a chat.
+// periodically. Run this hook in the session, independent of the visible pane.
 export function usePersistChat(
-  id: string,
+  session: StoredChat,
   messages: UIMessage[],
-  streaming: boolean,
-  store: ArtifactStore,
-  stop: () => void
+  status: ChatStatus,
+  store: ArtifactStore
 ) {
-  const { current, persist } = useChatHistory();
-  const first = useRef(!current?.messages.length);
+  const { id } = session;
+  const { persist, setRunning } = useChatHistory();
+  const first = useRef(!session.messages.length);
+  const updatedAt = useRef(0);
+  const streaming = status === 'streaming';
+  const busy = streaming || status === 'submitted';
   const previous = useRef(messages);
   const pending = useRef<UIMessage[] | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -176,11 +201,12 @@ export function usePersistChat(
     if (!pending.current) return;
     const snapshot = snapshotMessages(pending.current, store.getState().artifacts);
     pending.current = null;
-    persist(id, snapshot, first.current);
+    persist(id, snapshot, first.current, updatedAt.current);
     first.current = false;
   }, [id, persist, store]);
 
   useEffect(() => {
+    if (status === 'submitted' || !updatedAt.current) updatedAt.current = Date.now();
     // Reading a saved chat must not touch its timestamp or reorder history.
     if (messages.length && previous.current !== messages) {
       pending.current = messages;
@@ -189,7 +215,12 @@ export function usePersistChat(
     if (!pending.current) return;
     if (!streaming || first.current) flush();
     else timer.current ??= window.setTimeout(flush, 1000);
-  }, [messages, streaming, flush]);
+  }, [messages, status, streaming, flush]);
+
+  // Release the background session only after its final snapshot was queued.
+  useEffect(() => {
+    setRunning(session, busy);
+  }, [busy, session, setRunning]);
 
   useEffect(() => {
     // Transient SDK 7 artifact chunks do not update the messages array.
@@ -205,8 +236,7 @@ export function usePersistChat(
     return () => {
       window.removeEventListener('pagehide', flush);
       unsubscribe();
-      stop();
       flush();
     };
-  }, [flush, stop, store]);
+  }, [flush, store]);
 }

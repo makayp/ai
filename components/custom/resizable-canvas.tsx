@@ -50,10 +50,10 @@ export default function ResizableCanvas({ children, fullscreen }: { children: Re
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
       tabIndex={-1}
-      style={fullscreen ? undefined : { width, maxWidth: `calc(100% - ${MIN_CHAT}px)` }}
+      style={fullscreen ? undefined : { width }}
       className={fullscreen
         ? 'fixed inset-0 z-40 bg-background outline-none'
-        : 'relative h-full shrink-0 bg-background outline-none'}
+        : 'relative col-start-2 row-start-1 h-full bg-background outline-none'}
     >
       <div
         role='separator'

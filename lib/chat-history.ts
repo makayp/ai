@@ -82,12 +82,12 @@ async function update(
   });
 }
 
-export async function saveChat(id: string, messages: UIMessage[], isNew = false) {
+export async function saveChat(id: string, messages: UIMessage[], isNew = false, updatedAt = Date.now()) {
   const first = messages.find((m) => m.role === 'user');
   if (!first) return;
   const title = messageText(first).trim().replace(/\s+/g, ' ').slice(0, 80)
     || first.parts.find(p => p.type === 'file')?.filename || 'New chat';
-  const summary: ChatSummary = { id, title, updatedAt: Date.now() };
+  const summary: ChatSummary = { id, title, updatedAt };
   const { images, records } = splitImages(messages);
   let saved = false;
   await update((index, chats, files) => {

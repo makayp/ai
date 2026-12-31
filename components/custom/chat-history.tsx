@@ -1,6 +1,7 @@
 'use client';
 
-import { useChatHistory } from '@/hooks/use-chat-history';
+import Link from 'next/link';
+import { chatPath, useChatHistory } from '@/hooks/use-chat-history';
 import { cn } from '@/lib/utils';
 import { format, isToday, isYesterday } from 'date-fns';
 import { Laptop, MessageSquare, Plus, Search, Trash2, X } from 'lucide-react';
@@ -16,7 +17,7 @@ function dateGroup(timestamp: number) {
 }
 
 export default function ChatHistory({ docked, onClose }: { docked: boolean; onClose: () => void }) {
-  const { chats, activeId, isLoading, openChat, deleteChat, newChat, storageError } =
+  const { chats, activeId, isLoading, running, deleteChat, newChat, storageError } =
     useChatHistory();
   const drawer = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
@@ -123,19 +124,25 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
               ) : (
                 <div className={cn('group flex items-center rounded-xl pr-1 hover:bg-muted/70',
                   current && 'bg-zinc-200/70 font-medium dark:bg-zinc-800')}>
-                  <button
-                    type='button'
+                  <Link
+                    href={chatPath(chat.id)}
+                    prefetch={false}
+                    scroll={false}
                     aria-current={current ? 'page' : undefined}
                     className='flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 text-left text-sm'
                     title={chat.title}
                     onClick={() => {
                       if (!docked) onClose();
-                      if (!current) openChat(chat.id);
                     }}
                   >
-                    <MessageSquare className='size-4 shrink-0 text-muted-foreground' />
+                    {running.has(chat.id) ? (
+                      <span className='grid size-4 shrink-0 place-items-center' title='Generating reply'>
+                        <span className='size-2 rounded-full bg-blue-500 motion-safe:animate-pulse' />
+                        <span className='sr-only'>Generating reply</span>
+                      </span>
+                    ) : <MessageSquare className='size-4 shrink-0 text-muted-foreground' />}
                     <span className='truncate'>{chat.title}</span>
-                  </button>
+                  </Link>
                   <Button
                     variant='ghost'
                     size='icon'

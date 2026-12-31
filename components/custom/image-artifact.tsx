@@ -53,7 +53,7 @@ export function InlineImage({ id, actionsEnabled }: { id: string; actionsEnabled
         className='block w-full cursor-zoom-in overflow-hidden rounded-2xl border focus-visible:outline-offset-2'
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image.content} alt={image.title} className='block h-auto w-full' />
+        <img src={image.content} alt={image.title} width={816} height={816} className='block h-auto w-full' />
         <span className='absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
           <Maximize className='size-4' />
         </span>

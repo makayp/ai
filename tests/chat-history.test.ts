@@ -152,3 +152,18 @@ test('5 MiB image stays binary across checkpoints and is removed with its chat',
   assert.equal((await files()).length, 0);
   db.close();
 });
+
+test('a background completion saves its final text without moving ahead of a newer chat', async () => {
+  const earlier = [prompt('First request')];
+  const later = [prompt('Second request')];
+  await saveChat('earlier', earlier, true, 100);
+  await saveChat('later', later, true, 200);
+  const reply: UIMessage = { id: 'response', role: 'assistant', parts: [{ type: 'text', text: 'Complete' }] };
+  await saveChat('earlier', [...earlier, reply], false, 100);
+  const chats = (await listChats()).filter(chat => ['earlier', 'later'].includes(chat.id));
+  assert.deepEqual(chats.map(c => [c.id, c.updatedAt]), [['later', 200], ['earlier', 100]]);
+  assert.deepEqual((await loadChat('earlier'))?.messages, [...earlier, reply]);
+  assert.deepEqual((await loadChat('later'))?.messages, later);
+  await removeChat('earlier');
+  assert.equal(await saveChat('earlier', [...earlier, reply], false, 100), undefined);
+});

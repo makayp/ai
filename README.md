@@ -62,7 +62,9 @@ AIPro saves conversations in IndexedDB in the current browser profile. Use the s
 
 Consecutive reasoning paragraphs share one collapsible summary. Its heading follows the latest complete title while streaming and returns to “Reasoning summary” when the section ends. The first section opens automatically and collapses when it ends. Sections after answer text or an artifact start collapsed. Each can be toggled independently during streaming or when reopening the chat. Summaries are excluded from follow-up requests.
 
-After reopening a chat, select an artifact card to view its saved content. A new chat starts separately. Drafts use local storage. Closing a chat during generation stops the request and preserves the latest available partial response. Abrupt browser exits may lose the last streaming changes.
+Saved chats have routes at `/chat/[id]`. Older `/?chat=[id]` links redirect to the same conversation. Switching chats in one tab keeps unfinished replies and artifacts streaming in the background. A blue dot marks active requests. Reopen a chat to follow its progress or stop it. Deleting a chat cancels its active request. Background saves keep the sidebar ordered by when you sent each message.
+
+Select an artifact card to reopen saved content. Drafts use local storage. Reloading or closing the tab interrupts active requests. AIPro periodically saves partial replies, but it does not reconnect after reload or recover unsaved changes.
 
 Drag the divider between chat and canvas, or focus it and use the left and right arrow keys. Double-click or press Enter to restore the 55% canvas width. The browser remembers the desktop sidebar and split preferences. On phones, the canvas opens full screen.
 

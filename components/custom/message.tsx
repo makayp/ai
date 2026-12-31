@@ -17,6 +17,7 @@ import PreviewAttachment from './preview-attachment';
 type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
+  animateEntry: boolean;
   showInitialThinking: boolean;
   imageReply: boolean;
   isLoading: boolean;
@@ -28,6 +29,7 @@ type MessageProps = {
 function Message({
   message,
   isLastMessage,
+  animateEntry,
   isLoading,
   showInitialThinking,
   imageReply,
@@ -44,7 +46,7 @@ function Message({
 
   return (
     <motion.div
-      initial={message.role === 'user' ? { y: 5, opacity: 0 } : false}
+      initial={animateEntry && message.role === 'user' ? { y: 5, opacity: 0 } : false}
       animate={{ y: 0, opacity: 1 }}
       transition={isLoading ? { duration: 0 } : {}}
       className='relative w-full scroll-mt-28 text-gray-900 mt-1 data-[role=user]:mt-3'
