@@ -64,6 +64,8 @@ Run `npm test` for the storage regression tests.
 
 ## Getting Started
 
+For a fresh checkout, copy [`.env.example`](.env.example) to `.env.local` and fill in the OpenAI, Redis and selected search provider credentials. If you already have a local file, copy only the settings you need.
+
 First, run the development server:
 
 ```bash
