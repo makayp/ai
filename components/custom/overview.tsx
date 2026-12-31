@@ -1,41 +1,31 @@
-import { motion } from 'framer-motion';
-import { memo } from 'react';
+import type { ReactNode } from 'react';
+import type { ChatTask } from '@/lib/ai/chat-task';
 import { ChatSuggestions } from './chat-suggestions';
+import RecentArtifacts from './recent-artifacts';
 
-type OverviewProps = {
-  chatId: string;
-  append: (text: string) => Promise<void>;
-};
-
-function Overview({ append }: OverviewProps) {
+export default function Overview({ home, task, onSelect, disableImage, children }: {
+  home: boolean;
+  task: ChatTask | null;
+  onSelect: (task: ChatTask | null) => void;
+  disableImage: boolean;
+  children: ReactNode;
+}) {
+  // Keep the same composer and textarea mounted when the first message moves
+  // the input from the center of the home screen to the bottom of the chat.
   return (
-    <div className='w-full flex-1 pt-10 transition-all duration-300 ease-in-out'>
-      <div className='flex items-center justify-center w-[calc(100%-32px)] max-w-2xl mx-auto rounded-xl text-center h-full min-h-fit'>
-        <div className='flex flex-col gap-5 w-full'>
-          <div>
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className='text-xl sm:text-2xl font-semibold text-foreground'
-            >
-              Hi there!
-            </motion.h1>
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className='text-xl sm:text-2xl font-semibold text-muted-foreground'
-            >
-              How can I assist you today?
-            </motion.h1>
-          </div>
-
-          <ChatSuggestions onSelect={append} />
+    <div className={home ? 'my-auto w-full shrink-0 pb-10 pt-7 sm:pb-16 sm:pt-10' : 'contents'}>
+      {home && (
+        <h2 className='mb-5 text-center text-[26px] font-semibold leading-tight tracking-[-0.04em] text-foreground sm:mb-6 sm:text-[34px]'>
+          What can I help with?
+        </h2>
+      )}
+      {children}
+      {home && (
+        <div className='mx-auto w-[calc(100%-32px)] max-w-3xl sm:w-[calc(100%-70px)]'>
+          <ChatSuggestions task={task} onSelect={onSelect} disableImage={disableImage} />
+          <RecentArtifacts />
         </div>
-      </div>
+      )}
     </div>
   );
 }
-
-export default memo(Overview);

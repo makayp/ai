@@ -11,7 +11,7 @@ import { Maximize, Minimize } from 'lucide-react';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../ui/button';
 import ArtifactDownload from './artifact-download';
-import { ArtifactsIcon } from './icons';
+import ArtifactKindIcon from './artifact-kind-icon';
 import Copy from './copy';
 import HighlightedCode from './highlighted-code';
 import HtmlPreview from './html-preview';
@@ -139,7 +139,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
         />
       </div>
       <footer className='flex items-center gap-2.5 border-t py-2.5 pl-3.5 pr-2'>
-        <ArtifactsIcon className='size-5 shrink-0 text-muted-foreground' />
+        <ArtifactKindIcon kind={kind} className='size-5 shrink-0 text-muted-foreground' />
         <div className='min-w-0 flex-1'>
           <p className='truncate text-sm font-medium' title={title}>{title}</p>
           <p className='flex items-center gap-1.5 truncate text-xs text-muted-foreground'>

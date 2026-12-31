@@ -29,8 +29,14 @@ function withSandboxShims(html: string) {
 // resources, open popups, or access the parent page's storage.
 const previewPolicy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`;
 
-function HtmlPreview({ html, title, thumbnail = false }: { html: string; title: string; thumbnail?: boolean }) {
+function HtmlPreview({ html, title, thumbnail = false }: { html: string; title: string; thumbnail?: boolean | 'home' }) {
   const srcDoc = useMemo(() => {
+    // The home carousel shows unrelated chats. Only a deliberately opened
+    // chat should run its generated JavaScript.
+    if (thumbnail === 'home') {
+      const policy = previewPolicy.replace("script-src 'unsafe-inline'", "script-src 'none'");
+      return html.replace(/^(\s*<!doctype[^>]*>)?/i, '$&' + policy);
+    }
     const source = withSandboxShims(html);
     return thumbnail ? source.replace(/^(\s*<!doctype[^>]*>)?/i, '$&' + previewPolicy) : source;
   }, [html, thumbnail]);
@@ -39,11 +45,13 @@ function HtmlPreview({ html, title, thumbnail = false }: { html: string; title: 
     <iframe
       title={title}
       srcDoc={srcDoc}
-      sandbox={thumbnail ? 'allow-scripts' : IFRAME_SANDBOX}
+      sandbox={thumbnail === 'home' ? '' : thumbnail ? 'allow-scripts' : IFRAME_SANDBOX}
       allow={thumbnail ? undefined : 'fullscreen; clipboard-write; autoplay'}
       tabIndex={thumbnail ? -1 : undefined}
-      loading={thumbnail ? 'lazy' : 'eager'}
-      className={thumbnail
+      loading={thumbnail === true ? 'lazy' : 'eager'}
+      className={thumbnail === 'home'
+        ? 'pointer-events-none block h-[400%] w-[400%] origin-top-left scale-[0.25] border-0 bg-white'
+        : thumbnail
         ? 'pointer-events-none block h-[200%] w-[200%] origin-top-left scale-50 border-0 bg-white'
         : 'block size-full border-0 bg-white'}
     />

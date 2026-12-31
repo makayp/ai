@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+.chat-composer {
+  border-color: #dedee3;
+  box-shadow: 0 3px 10px #1c253309, 0 1px 3px #1c25330c;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.chat-composer:focus-within {
+  border-color: #c5ccda;
+  box-shadow: 0 3px 12px #1c25330a, 0 1px 4px #1c253316;
+}
+
 .image-loading-glow {
   background:
     radial-gradient(ellipse at 30% 32%, rgb(147 197 253 / 32%), transparent 40%),

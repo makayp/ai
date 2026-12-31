@@ -6,7 +6,7 @@ export type ImageArtifact = Artifact & { kind: 'image'; mediaType: string; serie
 
 // Derive the gallery from file parts, including images saved before the canvas
 // supported them. The parent ID lives on the edit request, never in the prompt.
-export function imageArtifacts(messages: UIMessage[]) {
+export function imageArtifacts(messages: UIMessage[], includeLocalRefs = false) {
   const images = new Map<string, ImageArtifact>();
   for (const [i, message] of messages.entries()) {
     if (message.role !== 'assistant') continue;
@@ -23,7 +23,7 @@ export function imageArtifacts(messages: UIMessage[]) {
     const prompt = request?.role === 'user' ? messageText(request).trim() : '';
     const title = parent?.title ?? (prompt.replace(/\s+/g, ' ').slice(0, 80) || 'Generated image');
     files.forEach((file, index) => {
-      if (!/^data:image\/(webp|png|jpeg);base64,/i.test(file.url)) return;
+      if (!(includeLocalRefs && file.url.startsWith('local-image:')) && !/^data:image\/(webp|png|jpeg);base64,/i.test(file.url)) return;
       const id = imageId(message.id, index);
       images.set(id, {
         id, series: parent?.series ?? id, title, kind: 'image', mediaType: file.mediaType,

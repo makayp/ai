@@ -21,6 +21,8 @@ import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import type { StoredChat } from '@/lib/chat-history';
 import Messages from './messages';
+import Overview from './overview';
+import type { ChatTask } from '@/lib/ai/chat-task';
 
 export default function Chat({ session, visible, artifactSlot, onCanvasOpenChange }: {
   session: StoredChat;
@@ -33,6 +35,9 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
   const [input, setInput] = useState('');
+  const [task, setTask] = useState<ChatTask | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageMode = task === 'image';
   const { messages, sendMessage, status, stop, regenerate, error } = useChat({
     id,
     messages: initialMessages,
@@ -54,6 +59,7 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
   const submit = useCallback((text: string, files: Attachment[] = [], generate = false) => {
     return sendMessage({
       metadata: {
+        ...(task && { task }),
         ...(generate && { imageRequest: true }),
         ...(files[0]?.imageId && { imageParentId: files[0].imageId }),
         createdAt: new Date().toISOString(),
@@ -63,7 +69,7 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
         type: 'file', filename: name, mediaType: contentType ?? 'image/jpeg', url,
       })),
     }, { body: { reasoningEffort: effort, imageRequest: generate } });
-  }, [sendMessage, effort]);
+  }, [sendMessage, effort, task]);
 
   const reload = useCallback(() => {
     return regenerate({ body: { reasoningEffort: effort } });
@@ -74,12 +80,11 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
 
   const [expanded, setExpanded] = useState(false);
-  const [imageMode, setImageMode] = useState(false);
   const attachImage = useCallback(async (image: ImageArtifact, edit: boolean) => {
     // Switching actions on the same open image should reuse its attachment.
     if (!uploadQueue.length && attachments.length === 1 && attachments[0].imageId === image.id) {
       setExpanded(false);
-      setImageMode(edit);
+      setTask(edit ? 'image' : null);
       return;
     }
     if (uploadQueue.length || (edit && attachments.length) || attachments.length >= MAX_ATTACHMENTS) {
@@ -97,7 +102,7 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
       const reference = { name, url, contentType: url.slice(5, url.indexOf(';')), imageId: image.id };
       setExpanded(false);
       setAttachments(previous => [...previous, reference].slice(0, MAX_ATTACHMENTS));
-      setImageMode(edit);
+      setTask(edit ? 'image' : null);
     } catch {
       toast.error('Could not attach this image. Try a smaller copy.');
     } finally {
@@ -169,11 +174,12 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
 
   if (!visible) return null;
 
+  const home = !messages.length;
   return (
     <ArtifactProvider store={artifactStore}>
       <ImageProvider messages={messages} attach={attachImage} busy={status === 'streaming' || status === 'submitted'}>
         {/* Keep the header mounted across routes while the visible chat owns its menu. */}
-        {artifactSlot && createPortal(<ArtifactMenu messages={messages} />, artifactSlot)}
+        {artifactSlot && createPortal(<ArtifactMenu chatId={id} messages={messages} />, artifactSlot)}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -184,34 +190,48 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
           onDrop={handleDrop}
           className='contents'
         >
-          <div data-canvas-background className='col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col'>
-            <Messages
-              chatId={id}
-              append={submit}
-              reasoningEnabled={effort !== 'none'}
-              messages={messages}
-              status={status}
-              error={error}
-              reload={reload}
-            />
-          </div>
-          <div data-canvas-composer className='col-start-1 row-start-2 min-w-0 pb-4'>
-            <ChatInput
-              imageMode={imageMode}
-              setImageMode={setImageMode}
-              draftId={messages.length ? id : null}
-              effort={effort}
-              onEffortChange={select}
-              inputValue={input}
-              setInput={setInput}
-              status={status}
-              attachments={attachments}
-              setAttachments={setAttachments}
-              stop={handleStop}
-              handleSubmit={submit}
-              uploadQueue={uploadQueue}
-              uploadFiles={uploadFiles}
-            />
+          {!home && (
+            <div data-canvas-background className='col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col'>
+              <Messages
+                chatId={id}
+                reasoningEnabled={effort !== 'none'}
+                messages={messages}
+                status={status}
+                error={error}
+                reload={reload}
+              />
+            </div>
+          )}
+          <div
+            data-canvas-composer
+            className={home
+              ? 'col-start-1 row-start-1 row-span-2 flex min-h-0 min-w-0 flex-col overflow-y-auto pt-14'
+              : 'col-start-1 row-start-2 min-w-0 pb-4'}
+          >
+            <Overview
+              home={home}
+              task={task}
+              onSelect={next => { setTask(next); textareaRef.current?.focus(); }}
+              disableImage={attachments.length > 1 || !!uploadQueue.length}
+            >
+              <ChatInput
+                task={task}
+                setTask={setTask}
+                textareaRef={textareaRef}
+                draftId={home ? null : id}
+                effort={effort}
+                onEffortChange={select}
+                inputValue={input}
+                setInput={setInput}
+                status={status}
+                attachments={attachments}
+                setAttachments={setAttachments}
+                stop={handleStop}
+                handleSubmit={submit}
+                uploadQueue={uploadQueue}
+                uploadFiles={uploadFiles}
+              />
+            </Overview>
           </div>
           {isDragging && (
             <div className='relative col-start-1 row-span-2 row-start-1 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>

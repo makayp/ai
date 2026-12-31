@@ -1,9 +1,19 @@
 import { restoreImages, splitImages } from './local-images';
 import type { UIMessage } from 'ai';
 import { messageText, restoreMessage } from './ai/messages';
-import { type Artifact } from './ai/artifacts';
+import { type Artifact, cleanArtifactContent } from './ai/artifacts';
+import { chatArtifacts } from './ai/chat-artifacts';
+import { imageArtifacts } from './ai/image-artifacts';
 
-export type ChatSummary = { id: string; title: string; updatedAt: number; unread?: boolean };
+export type ArtifactSummary = Pick<Artifact, 'id' | 'kind' | 'title' | 'language' | 'status'> & {
+  chatId: string;
+  createdAt: number;
+  version?: number;
+  imageKey?: string;
+};
+export type ChatSummary = {
+  id: string; title: string; updatedAt: number; unread?: boolean; artifacts?: ArtifactSummary[];
+};
 export type StoredChat = { id: string; messages: UIMessage[] };
 
 // Keep a small index for the sidebar. IndexedDB structured-clones messages, so
@@ -49,9 +59,59 @@ async function read<T>(name: string, query: (store: IDBObjectStore) => IDBReques
   });
 }
 
+// Index identifiers, never full HTML or image data. Use the same version
+// numbers and IDs as the in-chat menu, including for older conversations.
+function indexArtifacts(chatId: string, messages: UIMessage[], fallback: number): ArtifactSummary[] {
+  return chatArtifacts(messages, imageArtifacts(messages, true), {}).map(({ artifact, version, createdAt }) => {
+    const { id, title, kind, language, status, content } = artifact;
+    const imageKey = kind === 'image' && content.startsWith('local-image:')
+      ? content.slice('local-image:'.length) : undefined;
+    return { chatId, id, title, kind, language, status, version, imageKey, createdAt: createdAt ?? fallback };
+  });
+}
+
 export async function listChats() {
   const chats = await read<ChatSummary[]>(INDEX, (store) => store.getAll());
+  // Backfill old summaries once without loading blobs, modifying conversations
+  // or overwriting a newer save from another tab.
+  const missing = chats.filter(chat => !chat.artifacts);
+  if (missing.length) {
+    await update((index, records) => {
+      for (const chat of missing) {
+        const current = index.get(chat.id);
+        current.onsuccess = () => {
+          if (!current.result) return;
+          if (current.result.artifacts) {
+            Object.assign(chat, current.result);
+            return;
+          }
+          const request = records.get(chat.id);
+          request.onsuccess = () => {
+            const messages = request.result?.messages.map(restoreMessage) ?? [];
+            Object.assign(chat, current.result, { artifacts: indexArtifacts(chat.id, messages, current.result.updatedAt) });
+            index.put(chat);
+          };
+        };
+      }
+    });
+  }
   return chats.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function loadArtifactPreview(item: ArtifactSummary): Promise<Blob | string | undefined> {
+  const { imageKey } = item;
+  if (imageKey) {
+    const stored = await read(IMAGES, files => files.get([item.chatId, imageKey]));
+    return stored?.blob;
+  }
+  const chat = await read<StoredChat | undefined>(CHATS, records => records.get(item.chatId));
+  if (!chat) return;
+  const messages = chat.messages.map(restoreMessage);
+  if (item.kind === 'image') return imageArtifacts(messages).get(item.id)?.content;
+  const match = chatArtifacts(messages, new Map(), {}).find(entry => entry.artifact.id === item.id);
+  if (!match) return;
+  const source = cleanArtifactContent(match.artifact.content);
+  return item.kind === 'html' && item.status === 'complete' ? source : source.slice(0, 1200);
 }
 
 export async function loadChat(id: string) {
@@ -87,8 +147,8 @@ export async function saveChat(id: string, messages: UIMessage[], isNew = false,
   if (!first) return;
   const title = messageText(first).trim().replace(/\s+/g, ' ').slice(0, 80)
     || first.parts.find(p => p.type === 'file')?.filename || 'New chat';
-  const summary: ChatSummary = { id, title, updatedAt, unread };
   const { images, records } = splitImages(messages);
+  const summary: ChatSummary = { id, title, updatedAt, unread, artifacts: indexArtifacts(id, records, updatedAt) };
   let saved = false;
   await update((index, chats, files) => {
     const write = () => {

@@ -2,6 +2,7 @@
 
 import { ChevronDown, Lightbulb, Zap, Brain, BrainCircuit } from 'lucide-react';
 import { useState } from 'react';
+import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -41,7 +42,8 @@ export function useReasoning() {
 
 const icons = { none: Zap, low: Lightbulb, medium: Brain, high: BrainCircuit };
 
-export function ReasoningMenu({ effort, onChange, disabled }: {
+export function ReasoningMenu({ effort, onChange, disabled, compact }: {
+  compact?: boolean;
   effort: Effort;
   onChange: (level: Effort) => void;
   disabled: boolean;
@@ -56,11 +58,17 @@ export function ReasoningMenu({ effort, onChange, disabled }: {
           type='button'
           variant='ghost'
           aria-label={`Reasoning: ${label}`}
-          className='group h-8 gap-1.5 rounded-full px-2.5 text-[13px] text-zinc-600 data-[state=open]:bg-muted data-[state=open]:text-foreground'
+          className={cn(
+            'group h-8 gap-1.5 rounded-full px-2.5 text-[13px] text-zinc-600 data-[state=open]:bg-muted data-[state=open]:text-foreground',
+            compact && '[@container(max-width:360px)]:px-1'
+          )}
         >
           <Icon aria-hidden strokeWidth={1.8} />
-          {label}
-          <ChevronDown aria-hidden className='!size-3.5 text-zinc-500 transition-transform group-data-[state=open]:rotate-180' />
+          <span className={cn(compact && '[@container(max-width:360px)]:hidden')}>{label}</span>
+          <ChevronDown aria-hidden className={cn(
+            '!size-3.5 text-zinc-500 transition-transform group-data-[state=open]:rotate-180',
+            compact && '[@container(max-width:280px)]:hidden'
+          )} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

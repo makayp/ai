@@ -5,7 +5,9 @@ import { ARTIFACT_KIND_LABELS, artifactStopLabel, type Artifact } from '@/lib/ai
 import { chatArtifacts } from '@/lib/ai/chat-artifacts';
 import type { UIMessage } from 'ai';
 import { Check } from 'lucide-react';
-import { useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { chatPath } from '@/hooks/use-chat-history';
+import { toast } from 'sonner';
 import HeaderAction from './header-action';
 import { ArtifactsIcon } from './icons';
 import {
@@ -14,7 +16,7 @@ import {
 import ArtifactKindIcon from './artifact-kind-icon';
 import { useImageGallery } from './image-artifact';
 
-export default function ArtifactMenu({ messages }: { messages: UIMessage[] }) {
+export default function ArtifactMenu({ chatId, messages }: { chatId: string; messages: UIMessage[] }) {
   const store = useArtifactStore();
   const { images } = useImageGallery();
   const activeId = useArtifactSelector(state => state.activeId);
@@ -26,20 +28,33 @@ export default function ArtifactMenu({ messages }: { messages: UIMessage[] }) {
   useArtifactSelector(state => pending.map(id => state.artifacts[id]?.status).join(','));
   const items = chatArtifacts(messages, images, store.getState().artifacts);
 
-  if (!items.length) return null;
-
-  function select(artifact: Artifact) {
+  const select = useCallback((artifact: Artifact, jump = false) => {
     const target = document.getElementById(`artifact-${artifact.id}`);
     store.open(artifact.id, artifact);
     // Opening a split changes message widths. Measure after that layout settles.
     requestAnimationFrame(() => {
-      if (!target?.isConnected) return;
+      if (!target?.isConnected || store.getState().activeId !== artifact.id) return;
       target.scrollIntoView({
         block: 'center',
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        behavior: jump || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       });
     });
-  }
+  }, [store]);
+
+  // The visible chat owns the fully restored messages and image gallery.
+  // Consume the link only once so closing the canvas stays effective.
+  const openedFromLink = useRef(false);
+  useLayoutEffect(() => {
+    if (openedFromLink.current || location.pathname !== chatPath(chatId)) return;
+    openedFromLink.current = true;
+    const id = new URLSearchParams(location.search).get('artifact');
+    if (!id) return;
+    const entry = items.find(({ artifact }) => artifact.id === id);
+    if (entry) select(entry.artifact, true);
+    else toast.info('This artifact is no longer in the chat.');
+  }, [chatId, items, select]);
+
+  if (!items.length) return null;
 
   return (
     <DropdownMenu modal={false}>

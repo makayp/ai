@@ -1,5 +1,7 @@
 'use client';
 
+import { chatTasks, type ChatTask } from '@/lib/ai/chat-task';
+import { TaskIcon } from './chat-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import type { ChatStatus } from 'ai';
@@ -31,8 +33,9 @@ import { ReasoningMenu } from './reasoning-menu';
 import { draftKey } from '@/hooks/use-chat-history';
 
 type ChatInputProps = {
-  imageMode: boolean;
-  setImageMode: (value: boolean) => void;
+  task: ChatTask | null;
+  setTask: (value: ChatTask | null) => void;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   draftId: string | null;
   inputValue: string;
   setInput: (value: string) => void;
@@ -48,8 +51,9 @@ type ChatInputProps = {
 };
 
 function ChatInput({
-  imageMode,
-  setImageMode,
+  task,
+  textareaRef,
+  setTask,
   draftId,
   effort,
   onEffortChange,
@@ -63,24 +67,23 @@ function ChatInput({
   uploadQueue,
   uploadFiles,
 }: ChatInputProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageMode = task === 'image';
+  const editing = imageMode && attachments.length > 0;
   const formRef = useRef<HTMLFormElement>(null);
   const isLoading = status === 'streaming' || status === 'submitted';
 
   useEffect(() => {
     if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
-  }, [attachments, imageMode]);
+  }, [attachments, imageMode, textareaRef]);
   const isMobile = useIsMobile();
   const initialDraft = useRef(draftKey(draftId));
 
-  const adjustHeight = () => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${
-        textareaRef.current.scrollHeight + 0
-      }px`;
-    }
-  };
+  useEffect(() => {
+    const input = textareaRef.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  }, [inputValue, task, draftId, textareaRef]);
 
   useEffect(() => {
     try {
@@ -92,10 +95,6 @@ function ChatInput({
       // Private browsing or a malformed draft should not block chat.
     }
   }, [setInput]);
-
-  useEffect(() => {
-    adjustHeight();
-  }, [inputValue]);
 
   const rememberDraft = useCallback((value: string) => {
     try {
@@ -142,7 +141,7 @@ function ChatInput({
     return () => {
       document.removeEventListener('keydown', callback);
     };
-  }, []);
+  }, [textareaRef]);
 
   const handleInputChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(event.target.value);
@@ -153,12 +152,12 @@ function ChatInput({
 
   const removeAttachment = useCallback(
     (index: number) => {
-      if (attachments[index]?.imageId) setImageMode(false);
+      if (attachments[index]?.imageId) setTask(null);
       setAttachments((currentAttachments) =>
         currentAttachments.filter((_, i) => i !== index)
       );
     },
-    [attachments, setAttachments, setImageMode]
+    [attachments, setAttachments, setTask]
   );
 
   const handleFileChange = useCallback(
@@ -183,7 +182,7 @@ function ChatInput({
       return;
     }
     void handleSubmit(inputValue, attachments, imageMode);
-    setImageMode(false);
+    setTask(null);
 
     setInput('');
     rememberDraft('');
@@ -196,7 +195,8 @@ function ChatInput({
     attachments,
     handleSubmit,
     imageMode,
-    setImageMode,
+    setTask,
+    textareaRef,
     isLoading,
     uploadQueue.length,
     rememberDraft,
@@ -243,7 +243,7 @@ function ChatInput({
         )}
         <form
           ref={formRef}
-          className='relative flex flex-col items-center gap-4 rounded-3xl shadow border bg-background/90 backdrop-blur'
+          className='chat-composer relative flex flex-col items-center gap-4 rounded-3xl border bg-background/90 backdrop-blur'
         >
           <div
             className='relative px-2.5 md:pl-4 w-full py-2'
@@ -267,7 +267,8 @@ function ChatInput({
 
             <Textarea
               ref={textareaRef}
-              placeholder={imageMode ? (attachments.length ? 'Describe the image edit…' : 'Describe one image to generate…') : 'Send a message...'}
+              placeholder={editing ? 'Describe the image edit…' : task ? chatTasks[task].placeholder :
+                draftId ? 'Send a message...' : attachments.length ? 'Ask about this image…' : 'Ask anything…'}
               value={inputValue}
               onChange={handleInputChange}
               onPaste={event => {
@@ -277,7 +278,10 @@ function ChatInput({
                 event.preventDefault();
                 void uploadFiles(images);
               }}
-              className='min-h-0 max-h-[calc(30dvh)] overflow-auto resize-none text-base border-none bg-transparent p-0 pr-4 m-1 mb-4 focus-visible:ring-0 focus-visible:ring-offset-0'
+              className={cn(
+                'max-h-[calc(30dvh)] overflow-auto resize-none text-base border-none bg-transparent p-0 pr-4 m-1 mb-4 focus-visible:ring-0 focus-visible:ring-offset-0',
+                draftId ? 'min-h-0' : 'min-h-12'
+              )}
               rows={1}
               autoFocus
               onKeyDown={(event) => {
@@ -298,10 +302,10 @@ function ChatInput({
 
             {/* Leave room for the Next.js developer badge on small screens. */}
             <div className={cn(
-              'flex items-center justify-between',
-              process.env.NODE_ENV === 'development' && 'max-sm:pl-8'
+              'flex items-center justify-between [container-type:inline-size]',
+              process.env.NODE_ENV === 'development' && !!draftId && 'max-sm:pl-8'
             )}>
-              <div className='flex items-center gap-2'>
+              <div className='flex min-w-0 items-center gap-2 [@container(max-width:290px)]:gap-1'>
                 <Tooltip
                   content={
                     isLoading
@@ -329,27 +333,32 @@ function ChatInput({
                   </Button>
                 </Tooltip>
 
-                <Tooltip content={imageMode ? 'Cancel image mode' : 'Create image'}>
+                {task ? (
                   <Button
-                    type='button'
-                    variant='ghost'
-                    aria-label='Create image'
-                    aria-pressed={imageMode}
-                    disabled={isLoading || attachments.length > 1 || !!uploadQueue.length}
-                    className={cn('h-8 touch:h-11 rounded-full text-zinc-600', imageMode
-                      ? 'gap-1.5 bg-secondary px-3 text-xs text-foreground'
-                      : 'w-8 touch:w-11 p-0')}
-                    onClick={() => {
-                      setImageMode(!imageMode);
-                      textareaRef.current?.focus();
-                    }}
+                    type='button' variant='ghost'
+                    aria-label={'Remove ' + (editing ? 'Edit image' : chatTasks[task].label)}
+                    className='h-8 gap-1.5 rounded-full bg-secondary px-3 text-xs touch:h-11 [@container(max-width:280px)]:px-2'
+                    onClick={() => { setTask(null); textareaRef.current?.focus(); }}
                   >
-                    <ImagePlus />
-                    {imageMode && (attachments.length ? 'Edit image ×' : 'Create image ×')}
+                    <TaskIcon task={task} />
+                    {editing ? 'Edit image' : chatTasks[task].label} ×
                   </Button>
-                </Tooltip>
+                ) : (
+                  <Tooltip content='Create image'>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      aria-label={draftId ? 'Create image' : 'Select image mode'}
+                      disabled={isLoading || attachments.length > 1 || !!uploadQueue.length}
+                      className='size-8 rounded-full p-0 text-zinc-600 touch:size-11'
+                      onClick={() => { setTask('image'); textareaRef.current?.focus(); }}
+                    >
+                      <ImagePlus />
+                    </Button>
+                  </Tooltip>
+                )}
                 {!imageMode && (
-                  <ReasoningMenu effort={effort} onChange={onEffortChange} disabled={isLoading} />
+                  <ReasoningMenu compact={!!task} effort={effort} onChange={onEffortChange} disabled={isLoading} />
                 )}
               </div>
 

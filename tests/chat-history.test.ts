@@ -180,7 +180,7 @@ test('an unread completion persists until opened and a stale read cannot clear a
   await markChatRead(id, 100);
   assert.equal((await summary())?.unread, true);
   await markChatRead(id, 200);
-  assert.deepEqual(await summary(), { id, updatedAt: 200, unread: false, title: 'Saved question' });
+  assert.deepEqual(await summary(), { id, updatedAt: 200, unread: false, title: 'Saved question', artifacts: [] });
   assert.deepEqual((await loadChat(id))?.messages, messages);
   await removeChat(id);
   await markChatRead(id, 200);

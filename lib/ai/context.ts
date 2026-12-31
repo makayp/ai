@@ -1,4 +1,5 @@
 import { convertToModelMessages, type UIMessage } from 'ai';
+import { taskInstruction } from './chat-task';
 import { localTime } from './notices';
 import { isArtifactResult } from './artifacts';
 
@@ -12,8 +13,11 @@ export function userZone(value: unknown) {
 
 // Replay only visible content and saved artifacts, omitting prior provider IDs.
 export async function conversationContext(messages: UIMessage[], timeZone = 'UTC', now = Date.now()) {
-  const history = messages.map(({ role, parts }, index) => {
+  const history = messages.map((message, index) => {
+    const { role, parts } = message;
     const content: UIMessage['parts'] = [];
+    const instruction = taskInstruction(message);
+    if (instruction) content.push({ type: 'text', text: `[Selected task: ${instruction}]\n` });
     for (const part of parts) {
       if (part.type === 'data-imageRef' && part.id) {
         const source = role === 'assistant' ? 'Generated' : 'Uploaded';

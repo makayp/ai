@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useMessagesContainer } from '@/hooks/useMessageContainer';
-import Overview from './overview';
 
 // Render the same reply slot before the SDK supplies the first assistant part.
 // This placeholder never enters saved history or the API request.
@@ -17,7 +16,6 @@ const emptyReply: UIMessage = { id: 'pending', role: 'assistant', parts: [] };
 type MessagesProps = {
   chatId: string;
   reasoningEnabled: boolean;
-  append: (text: string) => Promise<void>;
   messages: Array<UIMessage>;
   status: ChatStatus;
   error: Error | undefined;
@@ -28,7 +26,6 @@ function Messages({
   messages,
   reasoningEnabled,
   status,
-  append,
   reload,
   chatId,
   error,
@@ -57,8 +54,6 @@ function Messages({
         ref={containerRef}
         className='w-full flex-1 flex flex-col pt-14 pb-12 -mb-5 overflow-y-auto [overflow-anchor:none] [scrollbar-gutter:stable]'
       >
-        {messages.length === 0 && <Overview chatId={chatId} append={append} />}
-
         <div className='w-[calc(100%-32px)] max-w-3xl sm:w-[calc(100%-70px)] mx-auto'>
           {rows.map((message, index) => {
             const isLastMessage = rows.length - 1 === index;

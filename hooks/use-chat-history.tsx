@@ -132,7 +132,8 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
       if (first && active.current === id) router.replace(chatPath(id), { scroll: false });
       setChats(previous => {
         // Streaming checkpoints update storage without moving sidebar entries.
-        if (previous.some(c => c.id === id && c.updatedAt === saved.updatedAt && c.title === saved.title && c.unread === saved.unread)) return previous;
+        if (previous.some(c => c.id === id && c.updatedAt === saved.updatedAt && c.title === saved.title && c.unread === saved.unread &&
+          JSON.stringify(c.artifacts) === JSON.stringify(saved.artifacts))) return previous;
         return [saved, ...previous.filter(c => c.id !== id)].sort((a, b) => b.updatedAt - a.updatedAt);
       });
     }).catch(error => {

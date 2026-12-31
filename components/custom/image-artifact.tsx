@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { UIMessage } from 'ai';
 import {
   Check, ChevronLeft, ChevronRight, Copy, Download, ImageIcon, Maximize,
-  MessageSquarePlus, Minus, Pencil, Plus, Scan,
+  MessageCirclePlus, Minus, Pencil, Plus, Scan,
 } from 'lucide-react';
 import {
   createContext, type ReactNode, useContext, useMemo, useState,
@@ -127,7 +127,7 @@ export function ImageActions({ id, inline = false }: { id: string; inline?: bool
       <Tooltip content='Add to chat'>
         <Button type='button' variant='ghost' size='icon' className={size} aria-label='Add to chat'
           disabled={busy} onClick={() => attach(image, false)}>
-          <MessageSquarePlus />
+          <MessageCirclePlus />
         </Button>
       </Tooltip>
       <Tooltip content={copied ? 'Copied' : 'Copy image'}>
