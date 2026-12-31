@@ -360,7 +360,7 @@ function ChatInput({
                       type='button'
                       aria-label='Stop response'
                       size='icon'
-                      className='size-8 rounded-full text-white'
+                      className='size-8 rounded-full bg-black text-white hover:bg-zinc-800'
                       onClick={(event) => {
                         event.preventDefault();
                         stop();
@@ -375,7 +375,7 @@ function ChatInput({
                       type='button'
                       aria-label={imageMode ? 'Generate image' : 'Send message'}
                       size='icon'
-                      className='size-8 rounded-full text-white'
+                      className='size-8 rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-400 disabled:opacity-100'
                       onClick={(event) => {
                         event.preventDefault();
                         submitForm();
