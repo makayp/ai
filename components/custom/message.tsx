@@ -122,7 +122,7 @@ function Message({
                 reload={isLastMessage ? reload : undefined}
               />
             ) : (
-              <div aria-hidden className='mt-0.5 h-8' />
+              <div aria-hidden className='mt-0.5 h-8 touch:h-11' />
             )}
           </div>
         </div>

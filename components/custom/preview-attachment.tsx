@@ -44,12 +44,15 @@ function PreviewAttachment({
         {onRemove && (
           <button
             type='button'
-            className='hidden absolute top-1 right-1 text-zinc-500 hover:text-red-500 group-hover:flex bg-background/90 rounded-full'
+            aria-label={name ? `Remove ${name}` : 'Remove attachment'}
+            className='absolute right-0 top-0 flex size-7 touch:size-11 items-start justify-end rounded-md p-1 text-zinc-500 hover:text-red-500 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100 focus-visible:outline-offset-[-2px]'
             onClick={() => {
               onRemove(id);
             }}
           >
-            <X className='size-4' />
+            <span className='rounded-full bg-background/90 p-0.5'>
+              <X className='size-4' />
+            </span>
           </button>
         )}
       </div>

@@ -19,8 +19,8 @@ export default function MessageActions({
   return (
     <div
       className={cn(
-        'mt-0.5 flex h-8 items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity duration-150',
-        'group-hover/message:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+        'mt-0.5 flex h-8 touch:h-11 items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity duration-150',
+        'group-hover/message:opacity-100 group-focus-within/message:opacity-100 touch:opacity-100',
         user && 'justify-end'
       )}
     >
@@ -37,10 +37,10 @@ export default function MessageActions({
         <Copy
           text={message}
           description={user ? 'Copy message' : 'Copy response'}
-          className='size-7 text-muted-foreground'
+          className='size-7 touch:size-11 text-muted-foreground'
         />
       )}
-      {reload && <ReloadButton onClick={reload} className='size-7 text-muted-foreground' />}
+      {reload && <ReloadButton onClick={reload} className='size-7 touch:size-11 text-muted-foreground' />}
     </div>
   );
 }

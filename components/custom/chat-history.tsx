@@ -139,7 +139,7 @@ export default function ChatHistory({ docked, onClose }: { docked: boolean; onCl
                   <Button
                     variant='ghost'
                     size='icon'
-                    className='size-9 shrink-0 rounded-lg text-muted-foreground hover:text-destructive [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                    className='size-9 touch:size-11 shrink-0 rounded-lg text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100'
                     aria-label={`Delete ${chat.title}`}
                     onClick={() => setConfirmId(chat.id)}
                   >

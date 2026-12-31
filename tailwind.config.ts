@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 import typography from '@tailwindcss/typography';
 import tailwindcssAnimate from 'tailwindcss-animate';
 
@@ -63,5 +64,12 @@ export default {
       },
     },
   },
-  plugins: [typography, tailwindcssAnimate],
+  plugins: [
+    typography,
+    tailwindcssAnimate,
+    plugin(({ addVariant }) => {
+      // A mouse can be the primary pointer on a touchscreen laptop.
+      addVariant('touch', '@media (hover: none), (any-pointer: coarse)');
+    }),
+  ],
 } satisfies Config;
