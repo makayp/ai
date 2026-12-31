@@ -33,7 +33,6 @@ type ChatProps = {
 export default function Chat({ id, initialMessages }: ChatProps) {
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
-  const [thinking, setThinking] = useState(false);
   const [input, setInput] = useState('');
   const { messages, sendMessage, status, stop, regenerate, error } = useChat({
     id,
@@ -44,18 +43,12 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     onData: (part) => {
       if (part.type === 'data-artifact' && isArtifactStreamEvent(part.data)) {
         artifactStore.applyEvents([part.data]);
-      } else if (part.type === 'data-thinking' && typeof part.data === 'boolean') {
-        setThinking(part.data);
       }
     },
-    onFinish: () => {
-      setThinking(false);
-      artifactStore.settleStreaming('stopped');
-    },
+    onFinish: () => artifactStore.settleStreaming('stopped'),
   });
 
   const submit = useCallback((text: string, files: Attachment[] = []) => {
-    setThinking(effort !== 'none');
     return sendMessage({
       text,
       files: files.map(({ name, contentType, url }) => ({
@@ -65,7 +58,6 @@ export default function Chat({ id, initialMessages }: ChatProps) {
   }, [sendMessage, effort]);
 
   const reload = useCallback(() => {
-    setThinking(effort !== 'none');
     return regenerate({ body: { reasoningEffort: effort } });
   }, [regenerate, effort]);
 
@@ -176,7 +168,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           <Messages
             chatId={id}
             append={submit}
-            thinking={thinking}
+            reasoningEnabled={effort !== 'none'}
             messages={messages}
             status={status}
             error={error}

@@ -1,5 +1,4 @@
 import type { UIMessage } from 'ai';
-import { reasoningSummary, withoutSummaries } from './ai/progress';
 import { messageText, restoreMessage } from './ai/messages';
 import { type Artifact } from './ai/artifacts';
 
@@ -106,17 +105,14 @@ export function snapshotMessages(
   messages: UIMessage[],
   artifacts: Record<string, Artifact> = {}
 ): UIMessage[] {
-  // Compact the streamed summary deltas to one part per saved reply.
-  const compact = messages.map((message) => {
-    const summary = reasoningSummary(message);
-    if (!summary) return message;
-    const [copy] = withoutSummaries([message]);
-    copy.parts.unshift({ type: 'data-summary', data: summary });
-    return copy;
-  });
-  return compact.map((message) => ({
+  return messages.map((message) => ({
     ...message,
     parts: message.parts.map((part) => {
+      // A stored checkpoint is never a live stream. Keep each section where it
+      // appeared, including sections between text and artifact parts.
+      if (part.type === 'reasoning' && part.state === 'streaming') {
+        return { ...part, state: 'done' as const };
+      }
       if (part.type !== 'tool-createArtifact' || part.state === 'output-available') return part;
       const artifact = artifacts[part.toolCallId];
       const common = {

@@ -12,7 +12,7 @@ const emptyReply: UIMessage = { id: 'pending', role: 'assistant', parts: [] };
 
 type MessagesProps = {
   chatId: string;
-  thinking: boolean;
+  reasoningEnabled: boolean;
   append: (text: string) => Promise<void>;
   messages: Array<UIMessage>;
   status: ChatStatus;
@@ -22,7 +22,7 @@ type MessagesProps = {
 
 function Messages({
   messages,
-  thinking,
+  reasoningEnabled,
   status,
   append,
   reload,
@@ -62,7 +62,7 @@ function Messages({
               message={message}
               reload={reload}
               isLoading={pending && isLastMessage}
-              thinking={pending && thinking && isLastMessage}
+              showInitialThinking={reasoningEnabled && message === emptyReply}
               actionsEnabled={status === 'ready'}
               isLastMessage={isLastMessage}
               requiresScrollPadding={(isMessageSent || pending) && isLastMessage}

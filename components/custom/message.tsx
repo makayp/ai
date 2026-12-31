@@ -5,7 +5,7 @@ import type { UIMessage } from 'ai';
 import ReactMarkdown from 'react-markdown';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { reasoningSummary } from '@/lib/ai/progress';
+import { isLeadingSummary } from '@/lib/ai/progress';
 import { ChevronDown, Brain } from 'lucide-react';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import ArtifactCard from './artifact-card';
@@ -16,7 +16,7 @@ import PreviewAttachment from './preview-attachment';
 type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
-  thinking: boolean;
+  showInitialThinking: boolean;
   isLoading: boolean;
   actionsEnabled: boolean;
   reload: () => Promise<void>;
@@ -27,7 +27,7 @@ function Message({
   message,
   isLastMessage,
   isLoading,
-  thinking,
+  showInitialThinking,
   actionsEnabled,
   reload,
   requiresScrollPadding,
@@ -79,15 +79,27 @@ function Message({
             'min-h-[calc(100dvh-320px)]': requiresScrollPadding,
           })}
         >
-          <ResponseProgress
-            key={thinking ? 'thinking' : 'summary'}
-            thinking={thinking}
-            summary={reasoningSummary(message)}
-          />
-
           <div className='flex flex-col w-full overflow-hidden'>
-            <article className={'flex flex-col w-full overflow-hidden'}>
+            <article className='flex flex-col w-full overflow-hidden'>
+              {showInitialThinking && <ResponseProgress thinking summary='' />}
               {message.parts.map((part, index) => {
+                if (part.type === 'reasoning') {
+                  const streaming = isLoading && part.state === 'streaming';
+                  return (
+                    <ResponseProgress
+                      key={`summary-${part.id ?? index}-${streaming}`}
+                      thinking={streaming}
+                      summary={part.text.trim()}
+                      autoExpand={isLeadingSummary(message.parts, index)}
+                    />
+                  );
+                }
+
+                // Previously saved replies have one combined summary.
+                if (part.type === 'data-summary' && typeof part.data === 'string') {
+                  return <ResponseProgress key={`legacy-${index}`} thinking={false} summary={part.data} />;
+                }
+
                 if (part.type === 'text') {
                   return (
                     <Markdown key={`message-part-${index}`}>
@@ -134,13 +146,14 @@ export default memo(Message);
 function ResponseProgress({
   thinking,
   summary,
+  autoExpand = false,
 }: {
   thinking: boolean;
   summary: string;
+  autoExpand?: boolean;
 }) {
-  // The key follows reasoning boundaries only. New deltas and completion of
-  // the answer must not override a manual toggle.
-  const [expanded, setExpanded] = useState(thinking);
+  // Each section owns its toggle. Only that section's end resets it.
+  const [expanded, setExpanded] = useState(thinking && autoExpand);
   const panelId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -153,7 +166,7 @@ function ResponseProgress({
   if (!thinking && !summary) return null;
 
   return (
-    <div className='mb-3 text-sm text-muted-foreground'>
+    <div className='mb-3 text-sm text-muted-foreground [&:not(:first-child)]:mt-3'>
       <button
         type='button'
         disabled={!summary}

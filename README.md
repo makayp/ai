@@ -10,7 +10,7 @@ Use the reasoning menu to choose Instant, Low (default), Medium or High. The sel
 
 AIPro saves conversations in IndexedDB in the current browser profile. Use the history icon beside AIPRO to search titles, reopen a conversation or delete it. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.
 
-When Luna returns a reasoning summary, it opens while the answer streams. You can toggle it at any time. It collapses when reasoning ends, before the answer finishes streaming. You can reopen it during the answer or later in local history. Summaries are excluded from follow-up requests. Older conversations may not have a summary.
+The first reasoning summary opens while Luna is thinking and collapses when that section ends. Later summaries appear in order alongside the answer and artifacts, collapsed by default. Each can be toggled independently during streaming or when reopening the chat. Summaries are excluded from follow-up requests. Older conversations may not have a summary.
 
 After reopening a chat, select an artifact card to view its saved content. A new chat starts separately. Drafts use local storage. Closing a chat during generation stops the request and preserves the latest available partial response. Abrupt browser exits may lose the last streaming changes.
 
