@@ -1,21 +1,11 @@
 'use client';
 
 import { useChatHistory } from '@/hooks/use-chat-history';
-import { SWRConfig, type State } from 'swr';
+import { SWRConfig } from 'swr';
 import Chat from '../../components/custom/chat';
 
-// Keep one provider alive while switching chats so a late stream/scroll callback
-// can finish. Each visit has its own SDK cache keys; evict stale entries.
-class ChatCache extends Map<string, State> {
-  set(key: string, value: State) {
-    this.delete(key);
-    super.set(key, value);
-    if (this.size > 12) this.delete(this.keys().next().value!);
-    return this;
-  }
-}
-
-const config = { provider: () => new ChatCache() };
+// Only the shared scroll controls use SWR. SDK 7 owns the current chat state.
+const config = { provider: () => new Map() };
 
 export default function Home() {
   const { current } = useChatHistory();

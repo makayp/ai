@@ -1,7 +1,7 @@
-import { UIMessage } from 'ai';
+import type { Effort } from '@/lib/ai/models';
+import type { ChatStatus, UIMessage } from 'ai';
 import Message, { ThinkingMessage } from './message';
 import { memo } from 'react';
-import { UseChatHelpers } from '@ai-sdk/react';
 import ChatError from './error';
 import { motion } from 'framer-motion';
 import { useMessagesContainer } from '@/hooks/useMessageContainer';
@@ -9,15 +9,17 @@ import Overview from './overview';
 
 type MessagesProps = {
   chatId: string;
-  append: UseChatHelpers['append'];
+  reasoning: Effort;
+  append: (text: string) => Promise<void>;
   messages: Array<UIMessage>;
-  status: UseChatHelpers['status'];
-  error: UseChatHelpers['error'];
-  reload: UseChatHelpers['reload'];
+  status: ChatStatus;
+  error: Error | undefined;
+  reload: () => Promise<void>;
 };
 
 function Messages({
   messages,
+  reasoning,
   status,
   append,
   reload,
@@ -53,7 +55,7 @@ function Messages({
           );
         })}
         {status === 'submitted' &&
-          messages[messages.length - 1]?.role === 'user' && <ThinkingMessage />}
+          messages[messages.length - 1]?.role === 'user' && <ThinkingMessage reasoning={reasoning !== 'none'} />}
 
         {error && <ChatError reload={reload} />}
       </div>

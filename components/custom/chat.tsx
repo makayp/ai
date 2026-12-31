@@ -3,14 +3,15 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import { snapshotMessages } from '@/lib/chat-history';
+import { useReasoning } from './reasoning-slider';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
-import { Message, useChat } from '@ai-sdk/react';
-import { Attachment } from 'ai';
+import { useChat } from '@ai-sdk/react';
+import type { UIMessage } from 'ai';
+import type { Attachment } from '@/lib/ai/messages';
 import { formatDistanceToNow } from 'date-fns';
 import { Upload } from 'lucide-react';
-import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { DragEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
@@ -19,56 +20,45 @@ import Messages from './messages';
 
 type ChatProps = {
   id: string;
-  initialMessages: Message[];
+  initialMessages: UIMessage[];
 };
 
 export default function Chat({ id, initialMessages }: ChatProps) {
   const artifactStore = useCreateArtifactStore();
-  const {
-    messages,
-    handleSubmit,
-    input,
-    setInput,
-    append,
-    status,
-    stop,
-    reload,
-    error,
-    data,
-  } = useChat({
-    // useChat generates a unique SWR key on each mount. Late deltas from a
-    // previous visit never take precedence over the stored conversation.
-    initialMessages,
-    maxSteps: 5,
-    experimental_prepareRequestBody: ({ messages }) => ({
-      id,
-      messages: snapshotMessages(messages, artifactStore.getState().artifacts),
-    }),
+  const { effort, select } = useReasoning();
+  const [input, setInput] = useState('');
+  const { messages, sendMessage, status, stop, regenerate, error } = useChat({
+    id,
+    messages: initialMessages,
     generateId: generateRandomUUID,
-    // Batch rapid stream updates (chat text and artifact deltas) per frame.
-    experimental_throttle: 50,
+    throttle: 50,
+    onData: (part) => {
+      if (part.type === 'data-artifact' && isArtifactStreamEvent(part.data)) {
+        artifactStore.applyEvents([part.data]);
+      }
+    },
+    onFinish: () => artifactStore.settleStreaming('stopped'),
   });
+
+  const submit = useCallback((text: string, files: Attachment[] = []) => {
+    return sendMessage({
+      text,
+      files: files.map(({ name, contentType, url }) => ({
+        type: 'file', filename: name, mediaType: contentType ?? 'image/jpeg', url,
+      })),
+    }, { body: { reasoningEffort: effort } });
+  }, [sendMessage, effort]);
+
+  const reload = useCallback(
+    () => regenerate({ body: { reasoningEffort: effort } }),
+    [regenerate, effort]
+  );
 
   const [uploadQueue, setUploadQueue] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
 
-  const processedDataCount = useRef(0);
-
-  // Forward new artifact events from the data stream into the artifact store.
-  useEffect(() => {
-    if (!data) return;
-    if (data.length < processedDataCount.current) {
-      processedDataCount.current = 0;
-    }
-    const events = data
-      .slice(processedDataCount.current)
-      .filter(isArtifactStreamEvent);
-    processedDataCount.current = data.length;
-    artifactStore.applyEvents(events);
-  }, [data, artifactStore]);
-
-  usePersistChat(id, messages, status === 'streaming', data, artifactStore, stop);
+  usePersistChat(id, messages, status === 'streaming', artifactStore, stop);
 
   const handleStop = useCallback(() => {
     stop();
@@ -170,7 +160,8 @@ export default function Chat({ id, initialMessages }: ChatProps) {
 
           <Messages
             chatId={id}
-            append={append}
+            append={submit}
+            reasoning={effort}
             messages={messages}
             status={status}
             error={error}
@@ -179,14 +170,15 @@ export default function Chat({ id, initialMessages }: ChatProps) {
 
           <ChatInput
             draftId={messages.length ? id : null}
-            append={append}
+            effort={effort}
+            onEffortChange={select}
             inputValue={input}
             setInput={setInput}
             status={status}
             attachments={attachments}
             setAttachments={setAttachments}
             stop={handleStop}
-            handleSubmit={handleSubmit}
+            handleSubmit={submit}
             uploadQueue={uploadQueue}
             uploadFiles={uploadFiles}
           />

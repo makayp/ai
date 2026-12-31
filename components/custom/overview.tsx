@@ -1,11 +1,10 @@
-import { UseChatHelpers } from '@ai-sdk/react';
 import { motion } from 'framer-motion';
 import { memo } from 'react';
 import { ChatSuggestions } from './chat-suggestions';
 
 type OverviewProps = {
   chatId: string;
-  append: UseChatHelpers['append'];
+  append: (text: string) => Promise<void>;
 };
 
 function Overview({ append }: OverviewProps) {

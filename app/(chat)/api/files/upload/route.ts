@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const validatedFile = FileSchema.safeParse({ file });
 
     if (!validatedFile.success) {
-      const errorMessage = validatedFile.error.errors
+      const errorMessage = validatedFile.error.issues
         .map((error) => error.message)
         .join(', ');
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         addRandomSuffix: true,
       });
 
-      return NextResponse.json(data);
+      return NextResponse.json({ ...data, contentType: file.type });
     } catch (error) {
       console.error('Error uploading file:', error);
       return NextResponse.json({ error: 'Upload failed' }, { status: 500 });

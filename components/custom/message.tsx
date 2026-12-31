@@ -1,7 +1,6 @@
 import { useIsMobile } from '@/hooks/use-mobile';
-import { CREATE_ARTIFACT_TOOL } from '@/lib/ai/artifacts';
+import { messageText } from '@/lib/ai/messages';
 import { cn } from '@/lib/utils';
-import { UseChatHelpers } from '@ai-sdk/react';
 import { UIMessage } from 'ai';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
@@ -18,7 +17,7 @@ type MessageProps = {
   message: UIMessage;
   isLastMessage: boolean;
   isLoading: boolean;
-  reload: UseChatHelpers['reload'];
+  reload: () => Promise<void>;
   requiresScrollPadding?: boolean;
 };
 
@@ -30,6 +29,7 @@ function Message({
   requiresScrollPadding,
 }: MessageProps) {
   const isMobile = useIsMobile();
+  const files = message.parts.filter((part) => part.type === 'file');
 
   return (
     <motion.div
@@ -44,14 +44,13 @@ function Message({
           key={message.id}
           className='overflow-hidden ml-auto max-w-[80%] w-fit'
         >
-          {message.experimental_attachments &&
-            message.experimental_attachments.length > 0 && (
+          {files.length > 0 && (
               <div className='flex flex-row justify-end gap-2'>
-                {message.experimental_attachments.map((attachment, index) => (
+                {files.map((attachment, index) => (
                   <PreviewAttachment
                     id={index}
                     key={attachment.url}
-                    attachment={attachment}
+                    attachment={{ name: attachment.filename, contentType: attachment.mediaType, url: attachment.url }}
                   />
                 ))}
               </div>
@@ -67,7 +66,7 @@ function Message({
 
       {message.role === 'assistant' && (
         <div
-          className={cn('w-fullg', {
+          className={cn('w-full', {
             'min-h-[calc(100dvh-320px)]': requiresScrollPadding,
           })}
         >
@@ -85,14 +84,11 @@ function Message({
                   );
                 }
 
-                if (
-                  part.type === 'tool-invocation' &&
-                  part.toolInvocation.toolName === CREATE_ARTIFACT_TOOL
-                ) {
+                if (part.type === 'tool-createArtifact') {
                   return (
                     <ArtifactCard
-                      key={part.toolInvocation.toolCallId}
-                      toolInvocation={part.toolInvocation}
+                      key={part.toolCallId}
+                      toolInvocation={part}
                       isLoading={isLoading}
                     />
                   );
@@ -108,7 +104,7 @@ function Message({
             >
               {(!isLastMessage || !isLoading) && (
                 <MessageActions
-                  message={message.content}
+                  message={messageText(message)}
                   showReload={isLastMessage}
                   reload={reload}
                 />
@@ -123,7 +119,7 @@ function Message({
 
 export default memo(Message);
 
-export const ThinkingMessage = () => {
+export const ThinkingMessage = ({ reasoning }: { reasoning: boolean }) => {
   const role = 'assistant';
 
   return (
@@ -139,7 +135,7 @@ export const ThinkingMessage = () => {
             transition={{ delay: 2 }}
             className='text-muted-foreground'
           >
-            <p className='animate-pulse'>Thinking</p>
+            <p className='animate-pulse'>{reasoning ? 'Thinking…' : 'Generating…'}</p>
           </motion.div>
         </div>
       </div>

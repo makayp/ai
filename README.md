@@ -1,5 +1,11 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Model and reasoning
+
+AIPro uses Vercel AI SDK 7 with OpenAI's Responses API and `gpt-6-luna`. Use Node.js 22 or later and install the pinned dependencies with `npm ci`.
+
+Use the lightbulb slider to choose Instant, Low (default), Medium or High. The selected effort applies to the next message, regeneration and any artifact it creates. The browser remembers the selection. Higher effort can increase latency and token use. An artifact uses a separate model call.
+
 ## Local chat history
 
 AIPro saves conversations in IndexedDB in the current browser profile. Use the history icon beside AIPRO to search titles, reopen a conversation or delete it. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.

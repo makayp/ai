@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai';
-import { CREATE_ARTIFACT_TOOL, type Artifact } from './ai/artifacts';
+import { messageText, restoreMessage } from './ai/messages';
+import { type Artifact } from './ai/artifacts';
 
 export type ChatSummary = { id: string; title: string; updatedAt: number };
 export type StoredChat = { id: string; messages: UIMessage[] };
@@ -50,8 +51,10 @@ export async function listChats() {
   return chats.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function loadChat(id: string) {
-  return read<StoredChat | undefined>(CHATS, (store) => store.get(id));
+export async function loadChat(id: string) {
+  const chat = await read<StoredChat | undefined>(CHATS, (store) => store.get(id));
+  if (chat) chat.messages = chat.messages.map(restoreMessage);
+  return chat;
 }
 
 async function update(
@@ -69,8 +72,8 @@ async function update(
 export async function saveChat(id: string, messages: UIMessage[], isNew = false) {
   const first = messages.find((m) => m.role === 'user');
   if (!first) return;
-  const title = first.content.trim().replace(/\s+/g, ' ').slice(0, 80)
-    || first.experimental_attachments?.[0]?.name || 'New chat';
+  const title = messageText(first).trim().replace(/\s+/g, ' ').slice(0, 80)
+    || first.parts.find(p => p.type === 'file')?.filename || 'New chat';
   const summary: ChatSummary = { id, title, updatedAt: Date.now() };
   let saved = false;
   await update((index, chats) => {
@@ -96,34 +99,30 @@ export function removeChat(id: string) {
   });
 }
 
-// The SDK rejects conversations containing an unfinished tool call on the
-// next request. Keep partial canvas work as an explicitly interrupted result.
+// Keep incomplete canvas work accessible after cancellation or reload.
+// Never mutate the SDK's live tool state while a response is still streaming.
 export function snapshotMessages(
   messages: UIMessage[],
   artifacts: Record<string, Artifact> = {}
 ): UIMessage[] {
-  return messages.map((message) => {
-    if (!message.parts.some((p) =>
-      p.type === 'tool-invocation' && p.toolInvocation.state !== 'result'
-    )) return message;
-
-    const parts = message.parts.map((part) => {
-      if (part.type !== 'tool-invocation' || part.toolInvocation.state === 'result') {
-        return part;
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) => {
+      if (part.type !== 'tool-createArtifact' || part.state === 'output-available') return part;
+      const artifact = artifacts[part.toolCallId];
+      const common = {
+        type: part.type,
+        toolCallId: part.toolCallId,
+        input: part.input ?? {},
+      } as const;
+      if (!artifact?.content) {
+        return { ...common, state: 'output-error' as const, errorText: 'Generation stopped' };
       }
-      const call = part.toolInvocation;
-      const artifact = artifacts[call.toolCallId];
-      const result = call.toolName === CREATE_ARTIFACT_TOOL && artifact
-        ? { ...artifact, status: 'stopped', message: 'Artifact generation was interrupted.' }
-        : { message: 'Tool execution was interrupted.' };
       return {
-        ...part,
-        toolInvocation: { ...call, state: 'result' as const, result },
+        ...common,
+        state: 'output-available' as const,
+        output: { ...artifact, status: 'stopped', message: 'Artifact generation was interrupted.' },
       };
-    });
-    const toolInvocations = parts.flatMap((part) =>
-      part.type === 'tool-invocation' ? [part.toolInvocation] : []
-    );
-    return { ...message, parts, toolInvocations };
-  });
+    }),
+  }));
 }

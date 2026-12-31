@@ -1,14 +1,13 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { UseChatHelpers } from '@ai-sdk/react';
 import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useWindowSize } from 'usehooks-ts';
 
 type ChatSuggestionProps = {
-  onSelect: UseChatHelpers['append'];
+  onSelect: (text: string) => Promise<void>;
 };
 
 export interface SuggestionsType {
@@ -129,12 +128,7 @@ export function ChatSuggestions({ onSelect }: ChatSuggestionProps) {
               variant='outline'
               size='sm'
               className='hover:bg-accent/50 text-sm py-2 px-4 h-auto transition-all duration-300 hover:scale-[1.03] border-border/50 rounded-xl w-full text-gray-700 hover:text-gray-700'
-              onClick={() =>
-                onSelect({
-                  role: 'user',
-                  content: suggestion.action,
-                })
-              }
+              onClick={() => onSelect(suggestion.action)}
             >
               {suggestion.title} {suggestion.label}
             </Button>

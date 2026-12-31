@@ -144,3 +144,13 @@ export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
   code: 'Code',
   html: 'Interactive',
 };
+
+export function isArtifactResult(value: unknown): value is ArtifactToolResult {
+  if (!value || typeof value !== 'object') return false;
+  const result = value as Partial<ArtifactToolResult>;
+  return (
+    typeof result.content === 'string' &&
+    typeof result.title === 'string' &&
+    ARTIFACT_KINDS.some((kind) => result.kind === kind)
+  );
+}

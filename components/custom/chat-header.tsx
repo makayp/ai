@@ -5,9 +5,9 @@ import { useChatHistory } from '@/hooks/use-chat-history';
 import ChatHistory from './chat-history';
 import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
-import { Message } from 'ai';
+import type { UIMessage } from 'ai';
 
-export default function ChatHeader({ messages }: { messages: Message[] }) {
+export default function ChatHeader({ messages }: { messages: UIMessage[] }) {
   const { newChat } = useChatHistory();
   return (
     <header

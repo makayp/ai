@@ -1,11 +1,10 @@
 import Copy from './copy';
 import ReloadButton from './reload-button';
-import { UseChatHelpers } from '@ai-sdk/react';
 
 type MessageActionsProps = {
   message: string;
   showReload?: boolean;
-  reload: UseChatHelpers['reload'];
+  reload: () => Promise<void>;
 };
 
 export default function MessageActions({

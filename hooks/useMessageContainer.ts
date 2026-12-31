@@ -1,10 +1,10 @@
+import type { ChatStatus } from 'ai';
 import { useEffect, useState } from 'react';
 import { useScrollToBottom } from './use-scroll-to-bottom';
-import { UseChatHelpers } from '@ai-sdk/react';
 
 interface UseMessagesContainerProps {
   chatId: string;
-  status: UseChatHelpers['status'];
+  status: ChatStatus;
   shouldScrollToBottom?: boolean;
 }
 

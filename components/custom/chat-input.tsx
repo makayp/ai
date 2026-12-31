@@ -2,12 +2,12 @@
 
 import { useIsMobile } from '@/hooks/use-mobile';
 import { MAX_ATTACHMENTS } from '@/lib/config';
-import { UseChatHelpers } from '@ai-sdk/react';
-import { Attachment } from 'ai';
+import type { ChatStatus } from 'ai';
+import type { Effort } from '@/lib/ai/models';
+import type { Attachment } from '@/lib/ai/messages';
 import {
   ArrowDown,
   ArrowUpIcon,
-  Lightbulb,
   Plus,
   StopCircle,
 } from 'lucide-react';
@@ -27,7 +27,7 @@ import { Textarea } from '../ui/textarea';
 import PreviewAttachment from './preview-attachment';
 import { cn } from '@/lib/utils';
 import Tooltip from './tooltip';
-import { Toggle } from '../ui/toggle';
+import { ReasoningSlider } from './reasoning-slider';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useScrollToBottom } from '@/hooks/use-scroll-to-bottom';
 import { draftKey } from '@/hooks/use-chat-history';
@@ -36,10 +36,11 @@ type ChatInputProps = {
   draftId: string | null;
   inputValue: string;
   setInput: (value: string) => void;
-  status: UseChatHelpers['status'];
+  status: ChatStatus;
   stop: () => void;
-  append: UseChatHelpers['append'];
-  handleSubmit: UseChatHelpers['handleSubmit'];
+  effort: Effort;
+  onEffortChange: (effort: Effort) => void;
+  handleSubmit: (text: string, files: Attachment[]) => Promise<void>;
   attachments: Array<Attachment>;
   setAttachments: Dispatch<SetStateAction<Array<Attachment>>>;
   uploadQueue: Array<string>;
@@ -48,6 +49,8 @@ type ChatInputProps = {
 
 function ChatInput({
   draftId,
+  effort,
+  onEffortChange,
   inputValue,
   setInput,
   status,
@@ -167,10 +170,8 @@ function ChatInput({
   );
 
   const submitForm = useCallback(() => {
-    if (!inputValue.trim()) return;
-    handleSubmit(undefined, {
-      experimental_attachments: attachments,
-    });
+    if (!inputValue.trim() || isLoading || uploadQueue.length) return;
+    void handleSubmit(inputValue, attachments);
 
     setInput('');
     rememberDraft('');
@@ -182,6 +183,8 @@ function ChatInput({
   }, [
     attachments,
     handleSubmit,
+    isLoading,
+    uploadQueue.length,
     rememberDraft,
     inputValue,
     isMobile,
@@ -300,8 +303,12 @@ function ChatInput({
               }}
             />
 
-            <div className='flex flex-row justify-between items-end md:items-center'>
-              <div>
+            {/* Leave room for the Next.js developer badge on small screens. */}
+            <div className={cn(
+              'flex items-center justify-between',
+              process.env.NODE_ENV === 'development' && 'max-sm:pl-8'
+            )}>
+              <div className='flex items-center gap-2'>
                 <Tooltip
                   content={
                     isLoading
@@ -313,8 +320,10 @@ function ChatInput({
                 >
                   <Button
                     size='icon'
-                    variant='outline'
-                    className='shadow-none rounded-full mr-2 disabled:pointer-events-auto'
+                    type='button'
+                    aria-label='Add files'
+                    variant='ghost'
+                    className='size-8 rounded-full text-zinc-600 shadow-none disabled:pointer-events-auto'
                     disabled={
                       isLoading || attachments.length >= MAX_ATTACHMENTS
                     }
@@ -327,16 +336,11 @@ function ChatInput({
                   </Button>
                 </Tooltip>
 
-                <Tooltip content='Coming soon!'>
-                  <Toggle
-                    variant='outline'
-                    disabled
-                    className='mr-2 rounded-full pl-3 pr-4 py-1 shadow-none text-foreground/80 disabled:pointer-events-auto gap-1'
-                  >
-                    <Lightbulb size={14} />
-                    Think
-                  </Toggle>
-                </Tooltip>
+                <ReasoningSlider
+                  effort={effort}
+                  onChange={onEffortChange}
+                  disabled={isLoading}
+                />
               </div>
 
               <div>
@@ -344,8 +348,9 @@ function ChatInput({
                   <Tooltip content='Stop generating'>
                     <Button
                       type='button'
+                      aria-label='Stop generating'
                       size='icon'
-                      className='rounded-full text-white'
+                      className='size-8 rounded-full text-white'
                       onClick={(event) => {
                         event.preventDefault();
                         stop();
@@ -357,13 +362,15 @@ function ChatInput({
                 ) : (
                   <Tooltip content='Send message'>
                     <Button
+                      type='button'
+                      aria-label='Send message'
                       size='icon'
-                      className='rounded-full text-white'
+                      className='size-8 rounded-full text-white'
                       onClick={(event) => {
                         event.preventDefault();
                         submitForm();
                       }}
-                      disabled={inputValue.trim().length === 0}
+                      disabled={!inputValue.trim() || uploadQueue.length > 0}
                     >
                       <ArrowUpIcon size={14} />
                     </Button>

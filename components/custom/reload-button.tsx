@@ -1,13 +1,10 @@
 import { Button } from '../ui/button';
 import Tooltip from './tooltip';
-import { ChatRequestOptions } from 'ai';
 import { RefreshCcw } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 
 type ReloadButtonProps = {
-  onClick: (
-    chatRequestOptions?: ChatRequestOptions
-  ) => Promise<string | null | undefined>;
+  onClick: () => Promise<void>;
   className?: string;
 };
 

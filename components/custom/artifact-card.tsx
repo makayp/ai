@@ -5,16 +5,16 @@ import {
   ARTIFACT_KIND_LABELS,
   ArtifactStatus,
   ArtifactToolArgs,
-  ArtifactToolResult,
+  isArtifactResult,
 } from '@/lib/ai/artifacts';
 import { cn } from '@/lib/utils';
-import { ToolInvocation } from 'ai';
+import type { ToolUIPart } from 'ai';
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { memo } from 'react';
 import ArtifactKindIcon from './artifact-kind-icon';
 
 type ArtifactCardProps = {
-  toolInvocation: ToolInvocation;
+  toolInvocation: ToolUIPart;
   /** Whether the message containing this card is still streaming. */
   isLoading: boolean;
 };
@@ -26,12 +26,12 @@ type ArtifactCardProps = {
 function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
   const store = useArtifactStore();
   const { toolCallId } = toolInvocation;
-  const args = (toolInvocation.args ?? {}) as Partial<ArtifactToolArgs>;
+  const args = (toolInvocation.input ?? {}) as Partial<ArtifactToolArgs>;
   const saved =
-    toolInvocation.state === 'result'
-      ? (toolInvocation.result as ArtifactToolResult | undefined)
+    toolInvocation.state === 'output-available'
+      ? toolInvocation.output
       : undefined;
-  const result = typeof saved?.content === 'string' ? saved : undefined;
+  const result = isArtifactResult(saved) ? saved : undefined;
 
   const live = useArtifactSelector((state) => state.artifacts[toolCallId]);
   const isActive = useArtifactSelector(

@@ -1,4 +1,4 @@
-import type { Attachment } from 'ai';
+import type { Attachment } from '@/lib/ai/messages';
 import { X } from 'lucide-react';
 import { memo } from 'react';
 import { LoaderIcon } from './icons';

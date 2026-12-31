@@ -1,7 +1,6 @@
-import { UseChatHelpers } from '@ai-sdk/react';
 
 type ErrorProps = {
-  reload: UseChatHelpers['reload'];
+  reload: () => Promise<void>;
 };
 
 export default function ChatError({ reload }: ErrorProps) {

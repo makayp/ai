@@ -153,7 +153,6 @@ export function usePersistChat(
   id: string,
   messages: UIMessage[],
   streaming: boolean,
-  data: unknown,
   store: ArtifactStore,
   stop: () => void
 ) {
@@ -175,21 +174,31 @@ export function usePersistChat(
 
   useEffect(() => {
     // Reading a saved chat must not touch its timestamp or reorder history.
-    if (messages.length && (previous.current !== messages || data)) {
+    if (messages.length && previous.current !== messages) {
       pending.current = messages;
     }
     previous.current = messages;
     if (!pending.current) return;
     if (!streaming || first.current) flush();
     else timer.current ??= window.setTimeout(flush, 1000);
-  }, [messages, streaming, data, flush]);
+  }, [messages, streaming, flush]);
 
   useEffect(() => {
+    // Transient SDK 7 artifact chunks do not update the messages array.
+    const unsubscribe = store.subscribe(() => {
+      const latest = previous.current;
+      if (!latest.length || !latest.at(-1)?.parts.some(part =>
+        part.type === 'tool-createArtifact' && part.state !== 'output-available'
+      )) return;
+      pending.current = latest;
+      timer.current ??= window.setTimeout(flush, 1000);
+    });
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
+      unsubscribe();
       stop();
       flush();
     };
-  }, [flush, stop]);
+  }, [flush, stop, store]);
 }

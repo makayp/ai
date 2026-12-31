@@ -2,14 +2,10 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '../ui/button';
-import { ChatRequestOptions, CreateMessage, Message } from 'ai';
 
 interface SuggestedActionsProps {
   chatId: string;
-  append: (
-    message: Message | CreateMessage,
-    chatRequestOptions?: ChatRequestOptions
-  ) => Promise<string | null | undefined>;
+  append: (text: string) => Promise<void>;
 }
 
 export default function SuggestedActions({ append }: SuggestedActionsProps) {
@@ -51,10 +47,7 @@ export default function SuggestedActions({ append }: SuggestedActionsProps) {
             <Button
               variant='ghost'
               onClick={() => {
-                append({
-                  role: 'user',
-                  content: suggestedAction.action,
-                });
+                append(suggestedAction.action);
               }}
               className='text-left border rounded-xl px-4 py-3.5 text-sm flex-1 gap-1 sm:flex-col w-full h-auto justify-start items-start'
             >

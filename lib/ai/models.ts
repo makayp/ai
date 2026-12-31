@@ -1,23 +1,17 @@
-export interface Model {
-  id: string;
-  label: string;
-  apiIdentifier: string;
-  description: string;
+export const MODEL_ID = 'gpt-6-luna';
+export const EFFORTS = ['none', 'low', 'medium', 'high'] as const;
+export type Effort = (typeof EFFORTS)[number];
+export const DEFAULT_EFFORT: Effort = 'low';
+
+export function isEffort(value: unknown): value is Effort {
+  return EFFORTS.some((effort) => value === effort);
 }
 
-export const models: Array<Model> = [
-  {
-    id: 'gpt-4o-mini',
-    label: 'GPT 4o mini',
-    apiIdentifier: 'gpt-4o-mini',
-    description: 'Small model for fast, lightweight tasks',
-  },
-  {
-    id: 'others',
-    label: 'Others',
-    apiIdentifier: 'coming soon',
-    description: 'coming soon',
-  },
-] as const;
-
-export const DEFAULT_MODEL_NAME: string = 'gpt-4o-mini';
+// Reasoning and visible output share the generation budget.
+export function generationOptions(reasoningEffort: Effort, artifact = false) {
+  const extra = { none: 0, low: 1024, medium: 3072, high: 6144 }[reasoningEffort];
+  return {
+    maxOutputTokens: (artifact ? 16000 : 2000) + extra,
+    providerOptions: { openai: { reasoningEffort, store: false } },
+  };
+}
