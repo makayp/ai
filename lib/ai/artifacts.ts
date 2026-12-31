@@ -31,7 +31,7 @@ export type ArtifactStreamEvent =
       language: string | null;
     }
   | { type: 'artifact-delta'; id: string; delta: string }
-  | { type: 'artifact-finish'; id: string };
+  | { type: 'artifact-finish' | 'artifact-stop'; id: string };
 
 /** Shape of the `createArtifact` tool result stored in the message parts. */
 export type ArtifactToolResult = {
@@ -62,7 +62,7 @@ export function isArtifactStreamEvent(
     typeof id === 'string' &&
     (type === 'artifact-start' ||
       type === 'artifact-delta' ||
-      type === 'artifact-finish')
+      type === 'artifact-finish' || type === 'artifact-stop')
   );
 }
 

@@ -1,3 +1,4 @@
+import { toolFailure } from './failures';
 import { openai } from '@ai-sdk/openai';
 import { generateImage, tool, type UIMessageStreamWriter } from 'ai';
 import { z } from 'zod';
@@ -6,15 +7,11 @@ import type { Reserve } from '../usage';
 export const referenceImage = z.string().max(1200000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
 export const imagePrompt = z.string().trim().min(1).max(4000);
 
-function unavailable(resource: string, reason: string) {
-  return { available: false, reason, message: resource + ' is currently unavailable. Do not retry this turn.' };
-}
-
 export async function renderImage(writer: UIMessageStreamWriter, reserve: Reserve, prompt: string,
-  signal?: AbortSignal, reference?: string) {
-  const settle = await reserve(reference ? 100000 : 30000, 'image');
-  if (typeof settle !== 'function') return unavailable('Image generation', settle);
+  signal?: AbortSignal, reference?: string, timeZone = 'UTC') {
   try {
+    const settle = await reserve(reference ? 100000 : 30000, 'image');
+    if (typeof settle !== 'function') return toolFailure('Image generation', settle, timeZone);
     const { image, usage } = await generateImage({
       model: openai.image('gpt-image-2.5-flare'),
       prompt: reference ? { text: prompt, images: [reference] } : prompt,
@@ -25,9 +22,9 @@ export async function renderImage(writer: UIMessageStreamWriter, reserve: Reserv
       await settle(usage.inputTokens * (reference ? 8 : 5) + usage.outputTokens * 30);
     }
     writer.write({ type: 'file', mediaType: image.mediaType, url: `data:${image.mediaType};base64,${image.base64}` });
-    return { available: true, message: 'The image is displayed in chat. Do not repeat or link it.' };
-  } catch {
-    return unavailable('Image generation', 'generation_failed');
+    return { available: true as const, message: 'The image is displayed in chat. Do not repeat or link it.' };
+  } catch (error) {
+    return toolFailure('Image generation', 'generation_failed', timeZone, error);
   }
 }
 
@@ -40,15 +37,15 @@ export function requestsImage(text: string) {
     /^(?:(?:can|could|would|will) you |please |i (?:want|need|would like) )*(?:generate|create|make|design|render|edit|modify|give me|show me)\b[^.!?\n]{0,90}\b(?:image|picture|photo|illustration|portrait|logo|poster|artwork|drawing|wallpaper|icon)\b/i.test(request);
 }
 
-export function imageTool(writer: UIMessageStreamWriter, reserve: Reserve, reference?: string) {
+export function imageTool(writer: UIMessageStreamWriter, reserve: Reserve, reference?: string, timeZone = 'UTC') {
   let attempted = false;
   return tool({
     description: 'Generate one image only for an explicit request in the latest user message.',
     inputSchema: z.object({ prompt: imagePrompt }),
     execute: async ({ prompt }, { abortSignal }) => {
-      if (attempted) return unavailable('Image generation', 'already_requested');
+      if (attempted) return toolFailure('Image generation', 'already_requested');
       attempted = true;
-      return renderImage(writer, reserve, prompt, abortSignal, reference);
+      return renderImage(writer, reserve, prompt, abortSignal, reference, timeZone);
     },
   });
 }

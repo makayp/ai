@@ -1,9 +1,17 @@
 import { convertToModelMessages, type UIMessage } from 'ai';
+import { localTime } from './notices';
 import { isArtifactResult } from './artifacts';
 
-// Replay only visible content and saved artifacts. Old provider tool IDs and
-// reasoning metadata need not be valid in a new Responses API session.
-export function conversationContext(messages: UIMessage[]) {
+export function userZone(value: unknown) {
+  if (typeof value === 'string' && value.length <= 64) {
+    try { return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone; }
+    catch { /* Unknown client zone. */ }
+  }
+  return 'UTC';
+}
+
+// Replay only visible content and saved artifacts, omitting prior provider IDs.
+export async function conversationContext(messages: UIMessage[], timeZone = 'UTC', now = Date.now()) {
   const history = messages.map(({ role, parts }, index) => {
     const content: UIMessage['parts'] = [];
     for (const part of parts) {
@@ -22,5 +30,20 @@ export function conversationContext(messages: UIMessage[]) {
     }
     return { role, parts: content };
   }).filter((message) => message.parts.length > 0);
-  return convertToModelMessages(history);
+  const modelMessages = await convertToModelMessages(history);
+  // End the reusable prefix at the user text, before per-request clock data.
+  // Keep the previous user boundary too, so a changed follow-up can reuse it.
+  const users = modelMessages.filter(message => message.role === 'user');
+  for (const user of users.slice(-2)) {
+    if (typeof user.content === 'string') user.content = [{ type: 'text', text: user.content }];
+    const last = user.content.at(-1);
+    if (last?.type === 'text') last.providerOptions = {
+      openai: { promptCacheBreakpoint: { mode: 'explicit' } },
+    };
+  }
+  const latest = modelMessages.at(-1);
+  if (latest?.role === 'user' && Array.isArray(latest.content)) {
+    latest.content.push({ type: 'text', text: '\n[Current local time: ' + localTime(now, timeZone) + ' (' + timeZone + ')]' });
+  }
+  return modelMessages;
 }

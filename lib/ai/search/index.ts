@@ -2,12 +2,10 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import type { Reserve } from '../../usage';
 import { searchProvider } from './providers';
+import { toolFailure } from '../failures';
 
-function unavailable(reason: string) {
-  return { available: false, reason, message: 'Web search is currently unavailable. Do not retry this turn.' };
-}
-
-export function searchTool(reserve: Reserve, provider = searchProvider()) {
+export function searchTool(reserve: Reserve, provider = searchProvider(), timeZone = 'UTC') {
+  const unavailable = (reason: string, error?: unknown) => toolFailure('Web search', reason, timeZone, error);
   let blocked = false;
   return tool({
     description: 'Search the web for factual information. Cite the returned URLs alongside supported claims.',
@@ -25,9 +23,9 @@ export function searchTool(reserve: Reserve, provider = searchProvider()) {
         const { usedMicros, ...result } = await provider.search(query, signal);
         if (usedMicros != null) await settle(usedMicros);
         return { available: true, ...result };
-      } catch {
+      } catch (error) {
         blocked = true;
-        return unavailable('search_failed');
+        return unavailable('search_failed', error);
       }
     },
   });

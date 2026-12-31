@@ -43,6 +43,8 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
     (state) => state.activeId === toolCallId
   );
 
+  if (!result && (toolInvocation.state === 'output-available' || toolInvocation.state === 'output-error')) return null;
+
   // Streaming tool inputs can contain partial enum values such as "doc".
   const kind = result?.kind ?? liveKind ?? args.kind;
   if (!kind || !ARTIFACT_KINDS.includes(kind)) return null;

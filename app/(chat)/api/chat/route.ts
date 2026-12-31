@@ -1,10 +1,8 @@
 import { searchTool } from '@/lib/ai/search';
 import {
-  APICallError,
   createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
-  RetryError,
   safeValidateUIMessages,
   smoothStream,
   streamText,
@@ -17,8 +15,9 @@ import { createArtifact } from '@/lib/ai/create-artifact';
 import { CREATE_ARTIFACT_TOOL } from '@/lib/ai/artifacts';
 import { DEFAULT_EFFORT, generationOptions, isEffort, MODEL_ID } from '@/lib/ai/models';
 import { reportProgress } from '@/lib/ai/progress';
-import { conversationContext } from '@/lib/ai/context';
-
+import { failure } from '@/lib/ai/failures';
+import { nextReset } from '@/lib/ai/notices';
+import { conversationContext, userZone } from '@/lib/ai/context';
 import { imageTool, referenceImage, requestsImage } from '@/lib/ai/paid-tools';
 import { meterLuna, usageFor } from '@/lib/usage';
 import { messageText } from '@/lib/ai/messages';
@@ -26,16 +25,7 @@ import { messageText } from '@/lib/ai/messages';
 export const maxDuration = 300;
 
 function streamError(error: unknown) {
-  if (error instanceof Error && error.message === 'Monthly budget reached') {
-    return JSON.stringify({ limitReached: true, message: 'Monthly AI budget reached. Please try again next month.' });
-  }
-  const cause = RetryError.isInstance(error) ? error.lastError : error;
-  const status = APICallError.isInstance(cause) ? cause.statusCode : undefined;
-  console.error('Chat generation failed', status, cause instanceof Error ? cause.name : 'unknown');
-  if (status === 429) {
-    return JSON.stringify({ rateLimit: { type: 'too-many-requests' } });
-  }
-  return JSON.stringify({ message: 'Generation failed. Please try again.' });
+  return JSON.stringify(failure(error));
 }
 
 export async function POST(req: NextRequest) {
@@ -58,15 +48,19 @@ export async function POST(req: NextRequest) {
   if (files.length > 3 || files.some(file => !referenceImage.safeParse(file.url).success)) {
     return NextResponse.json({ message: 'Reattach up to three local images.' }, { status: 400 });
   }
-  const { reserve, headers } = await usageFor(req);
-  const admission = await reserve(0, 'chat');
+  const timeZone = userZone(body.timeZone);
+  const access = await usageFor(req).catch(() => null);
+  if (!access) return NextResponse.json({ code: 'unavailable' }, { status: 503 });
+  const { reserve, headers } = access;
+  const admission = await reserve(0, 'chat').catch(() => null);
+  if (!admission) return NextResponse.json({ code: 'unavailable' }, { status: 503, headers });
   if (typeof admission !== 'function') {
-    return NextResponse.json({ limitReached: true, message: admission === 'monthly' ? 'Monthly AI budget reached.' : 'Daily chat limit reached.' }, { status: 429, headers });
+    return NextResponse.json({ code: admission, resetAt: nextReset(admission) }, { status: 429, headers });
   }
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const model = wrapLanguageModel({ model: openai.responses(MODEL_ID), middleware: meterLuna(reserve) });
-      const messages = await conversationContext(validated.data);
+      const messages = await conversationContext(validated.data, timeZone);
       const result = streamText({
         model,
         maxRetries: 0,
@@ -74,16 +68,24 @@ export async function POST(req: NextRequest) {
         messages,
         ...generationOptions(effort),
         stopWhen: isStepCount(5),
+        // A failed tool gets a final text-only step. Keep the same tool schemas
+        // for prefix reuse and prevent a second paid attempt.
+        prepareStep: ({ steps }) => {
+          const failed = steps.at(-1)?.content.some(part => part.type === 'tool-error' ||
+            (part.type === 'tool-result' && part.output && typeof part.output === 'object' &&
+              'available' in part.output && part.output.available === false));
+          return failed || steps.length === 4 ? { toolChoice: 'none' } : {};
+        },
         onChunk: reportProgress(writer, effort),
         abortSignal: req.signal,
         experimental_transform: smoothStream({ chunking: 'word' }),
         tools: {
-          searchWeb: searchTool(reserve),
+          searchWeb: searchTool(reserve, undefined, timeZone),
           ...(requestsImage(messageText(last)) && files.length <= 1 && body.trigger === 'submit-message'
-            ? { generateImage: imageTool(writer, reserve, files[0]?.url) } : {}),
-          [CREATE_ARTIFACT_TOOL]: createArtifact({ dataStream: writer, model, history: messages, effort }),
+            ? { generateImage: imageTool(writer, reserve, files[0]?.url, timeZone) } : {}),
+          [CREATE_ARTIFACT_TOOL]: createArtifact({ dataStream: writer, model, history: messages, effort, timeZone }),
         },
-        onError: ({ error }) => streamError(error),
+        onError: () => {},
       });
       writer.merge(result.toUIMessageStream({
         sendReasoning: false,

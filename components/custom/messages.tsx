@@ -40,6 +40,9 @@ function Messages({
 
   const pending = status === 'submitted' || status === 'streaming';
 
+  const last = messages.at(-1);
+  const partial = last?.role === 'assistant' && last.parts.some(part =>
+    (part.type === 'text' && part.text.trim()) || part.type === 'file' || part.type === 'tool-createArtifact');
   const rows = pending && messages.at(-1)?.role === 'user'
     ? [...messages, emptyReply]
     : messages;
@@ -83,14 +86,20 @@ function Messages({
                   message.parts.every(part => part.type === 'step-start')}
                 actionsEnabled={!isLastMessage || status === 'ready'}
                 isLastMessage={isLastMessage}
-                requiresScrollPadding={(isMessageSent || pending) && isLastMessage}
+                requiresScrollPadding={!error && (isMessageSent || pending) && isLastMessage}
               />
             </Fragment>
           );
         })}
-        {error && (isImageRequest(messages.findLast(m => m.role === 'user'))
-          ? <p role='alert' className='text-center text-sm text-muted-foreground'>Image request failed. Select Create image to try again.</p>
-          : <ChatError reload={reload} />)}
+        {error && (
+          <ChatError
+            key={last?.id}
+            error={error}
+            partial={partial}
+            image={isImageRequest(messages.findLast(m => m.role === 'user'))}
+            reload={reload}
+          />
+        )}
       </div>
       <motion.div
         ref={endRef}

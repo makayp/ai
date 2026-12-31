@@ -38,14 +38,15 @@ test('unconfigured and failed searches never fall back to a paid provider', asyn
   process.env.SEARCH_PROVIDER = 'tavily';
   delete process.env.TAVILY_API_KEY;
   assert.equal(searchProvider(), undefined);
-  const mock = t.mock.method(globalThis, 'fetch', async () => new Response('private error', { status: 429 }));
+  const mock = t.mock.method(globalThis, 'fetch', async () => new Response('private error', { status: 429, headers: { 'retry-after': '90' } }));
   const unavailable = await searchTool(allow).execute!(query, opts);
   assert.equal(mock.mock.callCount(), 0);
   assert.match(JSON.stringify(unavailable), /unavailable/);
   process.env.TAVILY_API_KEY = 'test-only';
   const tool = searchTool(allow);
   const failed = await tool.execute!(query, opts);
-  assert.match(JSON.stringify(failed), /search_failed/);
+  assert.match(JSON.stringify(failed), /busy/);
+  assert.match(JSON.stringify(failed), /retryAfterLocal/);
   assert.doesNotMatch(JSON.stringify(failed), /private error/);
   await tool.execute!(query, opts);
   assert.equal(mock.mock.callCount(), 1);
@@ -53,7 +54,7 @@ test('unconfigured and failed searches never fall back to a paid provider', asyn
   process.env.BRAVE_SEARCH_API_KEY = 'test-only';
   assert.equal(searchProvider()?.reserveMicros, 5000);
   process.env.SEARCH_PROVIDER = 'openai';
-  assert.equal(searchProvider()?.reserveMicros, 222000);
+  assert.equal(searchProvider()?.reserveMicros, 274000);
   process.env.SEARCH_PROVIDER = 'typo';
   assert.equal(searchProvider(), undefined);
 });

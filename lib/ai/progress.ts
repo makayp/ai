@@ -51,7 +51,7 @@ export function withoutSummaries(messages: UIMessage[]): UIMessage[] {
       ? { type: 'text' as const, text: '[Earlier image omitted. Ask for it to be attached again if needed.]' }
       : part
     ),
-  }));
+  })).filter(message => message.role !== 'assistant' || message.parts.some(part => part.type !== 'step-start'));
 }
 
 // Forward only OpenAI's public summary text, without provider metadata. The

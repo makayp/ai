@@ -1,3 +1,4 @@
+import { toolFailure } from './failures';
 import {
   ModelMessage,
   UIMessageStreamWriter,
@@ -22,13 +23,14 @@ type CreateArtifactOptions = {
   model: LanguageModel;
   history: ModelMessage[];
   effort: Effort;
+  timeZone?: string;
 };
 
 function writeEvent(dataStream: UIMessageStreamWriter, event: ArtifactStreamEvent) {
   dataStream.write({ type: 'data-artifact', data: event, transient: true });
 }
 
-export const createArtifact = ({ dataStream, model, history, effort }: CreateArtifactOptions) =>
+export const createArtifact = ({ dataStream, model, history, effort, timeZone }: CreateArtifactOptions) =>
   tool({
     description:
       'Create or revise a single artifact and stream it into the canvas beside the chat.',
@@ -52,7 +54,7 @@ export const createArtifact = ({ dataStream, model, history, effort }: CreateArt
     execute: async (
       { title, kind, language, instructions },
       { toolCallId, abortSignal }
-    ): Promise<ArtifactToolResult> => {
+    ): Promise<ArtifactToolResult | ReturnType<typeof toolFailure>> => {
       const id = toolCallId;
       const normalizedLanguage =
         kind === 'code' ? language?.trim().toLowerCase() || null : null;
@@ -65,39 +67,53 @@ export const createArtifact = ({ dataStream, model, history, effort }: CreateArt
         language: normalizedLanguage,
       });
 
-      const result = streamText({
-        model,
-        maxRetries: 0,
-        instructions: artifactSystemPrompt(kind),
-        // Keep dynamic requirements and research separate from system instructions.
-        messages: [
-          ...history,
-          {
-            role: 'user',
-            content: `Task brief\n${JSON.stringify({ title, kind, language: normalizedLanguage, instructions })}`,
-          },
-        ],
-        ...generationOptions(effort, true),
-        onChunk: reportProgress(dataStream, effort),
-        abortSignal,
-        // Documents stream word-by-word like the chat; code streams per line
-        // so long files are not artificially slowed down.
-        experimental_transform: smoothStream({
-          chunking: kind === 'document' ? 'word' : 'line',
-        }),
-        onError: () => console.error('Artifact stream failed'),
-      });
-
       let content = '';
-      for await (const delta of result.textStream) {
-        content += delta;
-        writeEvent(dataStream, { type: 'artifact-delta', id, delta });
-      }
+      let providerError: unknown;
+      try {
+        const result = streamText({
+          model,
+          maxRetries: 0,
+          instructions: artifactSystemPrompt(kind),
+          // Keep dynamic requirements and research separate from system instructions.
+          messages: [
+            ...history,
+            {
+              role: 'user',
+              content: `Task brief\n${JSON.stringify({ title, kind, language: normalizedLanguage, instructions })}`,
+            },
+          ],
+          ...generationOptions(effort, true),
+          onChunk: reportProgress(dataStream, effort),
+          abortSignal,
+          // Documents stream word-by-word like the chat; code streams per line
+          // so long files are not artificially slowed down.
+          experimental_transform: smoothStream({
+            chunking: kind === 'document' ? 'word' : 'line',
+          }),
+          // The text-only iterator may omit the error and end with no output.
+          onError: ({ error }) => { providerError = error; },
+        });
 
-      if (abortSignal?.aborted) throw abortSignal.reason;
-      const finish = await result.finishReason;
-      if (!content.trim() || finish !== 'stop') {
-        throw new Error('Incomplete artifact');
+        for await (const delta of result.textStream) {
+          content += delta;
+          writeEvent(dataStream, { type: 'artifact-delta', id, delta });
+        }
+
+        if (abortSignal?.aborted) throw abortSignal.reason;
+        const finish = await result.finishReason;
+        if (!content.trim() || finish !== 'stop') {
+          throw new Error('Incomplete artifact');
+        }
+      } catch (error) {
+        writeEvent(dataStream, { type: 'artifact-stop', id });
+        if (abortSignal?.aborted) throw error;
+        const failure = toolFailure('Canvas generation', 'artifact_failed', timeZone, providerError ?? error);
+        if (!content.trim()) return failure;
+        return {
+          ...failure, id, title, kind, language: normalizedLanguage,
+          status: 'stopped', content: cleanArtifactContent(content),
+          message: failure.message + ' An incomplete draft was preserved. Mention that it is unfinished.',
+        };
       }
 
       writeEvent(dataStream, { type: 'artifact-finish', id });

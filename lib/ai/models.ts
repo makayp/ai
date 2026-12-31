@@ -17,6 +17,7 @@ export function generationOptions(reasoningEffort: Effort, artifact = false) {
         reasoningEffort,
         ...(reasoningEffort !== 'none' && { reasoningSummary: 'auto' as const }),
         store: false,
+        promptCacheOptions: { mode: 'explicit' as const, ttl: '30m' as const },
       },
     },
   };

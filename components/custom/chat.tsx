@@ -3,15 +3,13 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import { imageRequest } from '@/lib/ai/image-request';
-import { withoutSummaries } from '@/lib/ai/progress';
+import { transport } from '@/lib/ai/chat-transport';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, localAttachment } from '@/lib/utils';
 import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport, type UIMessage } from 'ai';
+import type { UIMessage } from 'ai';
 import type { Attachment } from '@/lib/ai/messages';
-import { formatDistanceToNow } from 'date-fns';
 import { Upload } from 'lucide-react';
 import { DragEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -19,19 +17,6 @@ import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import ChatHeader from './chat-header';
 import Messages from './messages';
-
-const transport = new DefaultChatTransport({
-  fetch: (url, init) => {
-    if (typeof init?.body === 'string' && new Blob([init.body]).size > 4_300_000) {
-      throw new Error(JSON.stringify({ tooLarge: true }));
-    }
-    return fetch(url, init);
-  },
-  prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) =>
-    imageRequest(messages.at(-1), trigger, body?.imageRequest) ?? {
-      body: { ...body, id, trigger, messageId, messages: withoutSummaries(messages) },
-    },
-});
 
 type ChatProps = {
   id: string;
@@ -83,35 +68,7 @@ export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) 
   }, [stop, artifactStore]);
 
   useEffect(() => {
-    if (error) {
-      artifactStore.settleStreaming('stopped');
-      try {
-        const parsedError = JSON.parse(error.message);
-        if (parsedError.tooLarge) {
-          toast.error('Message too large. Use fewer images or start a new chat.');
-        } else if (parsedError.limitReached) {
-          toast.error(parsedError.message);
-        } else if (parsedError.rateLimit) {
-          const { type, reset } = parsedError.rateLimit;
-
-          if (type === 'request-per-minute' || type === 'too-many-requests') {
-            toast.error('Too many requests. Try again in a few minutes.');
-          } else if (type === 'request-per-day') {
-            const timeRemaining = formatDistanceToNow(new Date(reset), {
-              addSuffix: true,
-            });
-            toast.error(
-              `Daily request limit reached. Try again ${timeRemaining}.`
-            );
-          }
-        } else {
-          toast.error('Something went wrong.');
-        }
-      } catch (error) {
-        console.error('Error parsing error message:', error);
-        toast.error('An error occurred.');
-      }
-    }
+    if (error) artifactStore.settleStreaming('stopped');
   }, [error, artifactStore]);
 
   const uploadFiles = useCallback(

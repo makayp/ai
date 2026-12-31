@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
   if (!request.headers.get('content-type')?.startsWith('application/json') || !input.success) {
     return Response.json({ message: 'Invalid image request.' }, { status: 400 });
   }
-  const { reserve, headers } = await usageFor(request);
+  const access = await usageFor(request).catch(() => null);
+  if (!access) return Response.json({ code: 'unavailable' }, { status: 503 });
+  const { reserve, headers } = access;
   return imageResponse(input.data, reserve, request.signal, headers);
 }
 
@@ -27,9 +29,11 @@ function imageResponse(data: z.infer<typeof requestSchema>, reserve: Reserve, si
       writer.write({ type: 'start', messageMetadata: { createdAt: new Date().toISOString() } });
       const result = await renderImage(writer, reserve, data.prompt, signal, data.reference);
       if (!result.available && !signal.aborted) {
-        writer.write({ type: 'text-start', id: 'error' });
-        writer.write({ type: 'text-delta', id: 'error', delta: 'Image generation is currently unavailable. Please try again later.' });
-        writer.write({ type: 'text-end', id: 'error' });
+        const code = result.reason === 'daily' ? 'dailyImages'
+          : result.reason === 'monthly' ? 'monthly' : result.reason === 'busy' ? 'busy' : 'image';
+        const resetAt = 'resetAt' in result && result.resetAt ? Date.parse(result.resetAt) : undefined;
+        writer.write({ type: 'error', errorText: JSON.stringify({ code, resetAt }) });
+        return;
       }
       writer.write({ type: 'finish' });
     },

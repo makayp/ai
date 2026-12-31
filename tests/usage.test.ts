@@ -41,5 +41,5 @@ test('a Luna call reserves before streaming and settles reported token costs', a
   });
   const result = streamText({ model, prompt: 'test', maxOutputTokens: 2000 });
   assert.equal(await result.text, 'OK');
-  assert.deepEqual(costs, [211500, 20]);
+  assert.deepEqual(costs, [264000, 20]);
 });

@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { BudgetReached } from './ai/failures';
 import { Redis } from '@upstash/redis';
 import type { NextRequest } from 'next/server';
 import type { LanguageModelMiddleware } from 'ai';
@@ -83,23 +84,25 @@ export async function usageFor(req: NextRequest) {
 
 // Luna standard pricing. Reserve the full context and output ceiling for each
 // provider call, including nested artifacts and later orchestration steps.
-export function lunaCost(input: number, output: number) {
-  return input > 272000 ? input * 0.2 + output * 0.75 : input * 0.1 + output * 0.5;
+export function lunaCost(input: number, output: number, read = 0, written = 0) {
+  const long = input > 272000;
+  const uncached = Math.max(0, input - read - written);
+  return (uncached + read * 0.1 + written * 1.25) * (long ? 0.2 : 0.1) + output * (long ? 0.75 : 0.5);
 }
 
 export function meterLuna(reserve: Reserve): LanguageModelMiddleware {
   return {
     specificationVersion: 'v4',
     async wrapStream({ doStream, params }) {
-      const settle = await reserve(Math.ceil(lunaCost(1050000, params.maxOutputTokens ?? 128000)));
-      if (typeof settle !== 'function') throw new Error('Monthly budget reached');
+      const settle = await reserve(Math.ceil(lunaCost(1050000, params.maxOutputTokens ?? 128000, 0, 1050000)));
+      if (typeof settle !== 'function') throw new BudgetReached();
       const result = await doStream();
       return { ...result, stream: result.stream.pipeThrough(new TransformStream({
         async transform(chunk, controller) {
           if (chunk.type === 'finish') {
             const { inputTokens, outputTokens } = chunk.usage;
             if (inputTokens.total != null && outputTokens.total != null) {
-              await settle(lunaCost(inputTokens.total, outputTokens.total));
+              await settle(lunaCost(inputTokens.total, outputTokens.total, inputTokens.cacheRead, inputTokens.cacheWrite));
             }
           }
           controller.enqueue(chunk);

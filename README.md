@@ -6,6 +6,14 @@ AIPro uses Vercel AI SDK 7 with OpenAI's Responses API and `gpt-6-luna`. Use Nod
 
 Use the reasoning menu to choose Instant, Low (default), Medium or High. The selected effort applies to the next message, regeneration and any artifact it creates. The browser remembers the selection. Higher effort can increase latency and token use. An artifact uses a separate model call.
 
+## Time, prompt caching and failure handling
+
+OpenAI Responses requests set `store: false` for Luna chat, canvas generation and optional hosted search. This disables storing retrievable Responses. Provider abuse monitoring and prompt caching have separate retention policies. The Images API is separate.
+
+Chat and canvas use 30-minute cache breakpoints on the last two available user text turns. The server appends the request time and validated browser time zone to the latest user message after its breakpoint. This context is excluded from the visible transcript and local history. The usage estimate counts cache reads at 0.1× and default writes at 1.25× Luna input rates.
+
+When a tool fails, Luna gets a safe reason and a local retry time if known. Its next step is text only. When the request itself fails, the client shows one inline notice and preserves partial output. Automatic retries are disabled.
+
 ## Image generation
 
 Ask Luna directly for an image or select **Create image** for a single request of up to 4,000 characters. Only explicit requests in the current message can expose the image tool. The language check is conservative and English-based. Use the button for other phrasing. Attach one reference image for an edit. Both paths use one low-quality 816 × 816 WebP from GPT Image 2.5 Flare with no automatic retries.

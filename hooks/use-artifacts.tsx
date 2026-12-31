@@ -76,6 +76,13 @@ export function createArtifactStore() {
               ...artifact,
               content: artifact.content + event.delta,
             };
+          } else if (event.type === 'artifact-stop') {
+            if (artifact.content.trim()) {
+              artifacts[event.id] = { ...artifact, status: 'stopped' };
+            } else {
+              delete artifacts[event.id];
+              if (activeId === event.id) activeId = null;
+            }
           } else if (event.type === 'artifact-finish') {
             artifacts[event.id] = { ...artifact, status: 'complete' };
           }

@@ -2,6 +2,7 @@ import { openai } from '@ai-sdk/openai';
 import { generateText } from 'ai';
 import { z } from 'zod';
 import { lunaCost } from '../../usage';
+import { ProviderBusy } from '../failures';
 import { MODEL_ID } from '../models';
 
 type Source = { title: string; url: string; content: string };
@@ -31,6 +32,7 @@ function sources(rows: z.infer<typeof result>[]): Source[] {
 
 async function request(url: string, options: RequestInit) {
   const response = await fetch(url, { ...options, cache: 'no-store', redirect: 'error' });
+  if (response.status === 429) throw new ProviderBusy(response.headers.get('retry-after'));
   if (!response.ok) throw new Error('Search provider unavailable');
   return response.json();
 }
@@ -67,7 +69,7 @@ function brave(key: string): Provider {
 }
 
 const hosted: Provider = {
-  reserveMicros: 222000,
+  reserveMicros: 274000,
   async search(query, signal) {
     const answer = await generateText({
       model: openai.responses(MODEL_ID), prompt: query, abortSignal: signal, maxRetries: 0,
@@ -76,13 +78,13 @@ const hosted: Provider = {
       toolChoice: 'required', maxOutputTokens: 1600,
       providerOptions: { openai: { maxToolCalls: 1, store: false, reasoningEffort: 'low' } },
     });
-    const { inputTokens, outputTokens } = answer.usage;
+    const { inputTokens, outputTokens, inputTokenDetails } = answer.usage;
     return {
       summary: answer.text,
       sources: sources(answer.sources.filter(s => s.sourceType === 'url')
         .map(s => ({ url: s.url, title: s.title ?? s.url }))),
       usedMicros: inputTokens != null && outputTokens != null
-        ? 10000 + lunaCost(inputTokens, outputTokens) : undefined,
+        ? 10000 + lunaCost(inputTokens, outputTokens, inputTokenDetails.cacheReadTokens, inputTokenDetails.cacheWriteTokens) : undefined,
     };
   },
 };
