@@ -11,6 +11,15 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export type ArtifactStatus = 'streaming' | 'complete' | 'stopped';
 
+export type ArtifactStopReason = 'length' | 'content-filter' | 'interrupted';
+
+export function artifactStopLabel(reason?: ArtifactStopReason) {
+  if (reason === 'length') return 'Output limit reached';
+  if (reason === 'content-filter') return 'Content filtered';
+  if (reason === 'interrupted') return 'Generation interrupted';
+  return 'Generation stopped';
+}
+
 export type Artifact = {
   /** Tool call ID or a stable ID derived from an assistant image part. */
   id: string;
@@ -19,6 +28,7 @@ export type Artifact = {
   language: string | null;
   content: string;
   status: ArtifactStatus;
+  stopReason?: ArtifactStopReason;
 };
 
 /** Events written to the data stream while an artifact is being generated. */
@@ -31,11 +41,13 @@ export type ArtifactStreamEvent =
       language: string | null;
     }
   | { type: 'artifact-delta'; id: string; delta: string }
-  | { type: 'artifact-finish' | 'artifact-stop'; id: string };
+  | { type: 'artifact-finish'; id: string }
+  | { type: 'artifact-stop'; id: string; stopReason?: ArtifactStopReason };
 
 /** Shape of the `createArtifact` tool result stored in the message parts. */
 export type ArtifactToolResult = {
-  /** Partial content restored after the user stopped generation. */
+  /** Partial drafts may come from a stop, a provider cutoff or an interrupted stream. */
+  stopReason?: ArtifactStopReason;
   status?: 'stopped' | 'complete';
   id: string;
   title: string;

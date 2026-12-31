@@ -5,11 +5,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import {
   ARTIFACT_KIND_LABELS,
   Artifact,
+  artifactStopLabel,
   cleanArtifactContent,
-  getArtifactFilename,
 } from '@/lib/ai/artifacts';
 import { cn } from '@/lib/utils';
-import { CodeXml, Download, Eye, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
+import { CodeXml, Eye, Loader2, Maximize2, Minimize2, RefreshCw, X } from 'lucide-react';
 import {
   useCallback,
   useDeferredValue,
@@ -20,6 +20,8 @@ import {
   useState,
 } from 'react';
 import { ImageActions, ImageView } from './image-artifact';
+import ArtifactDownload from './artifact-download';
+import HtmlPreview from './html-preview';
 import HighlightedCode from './highlighted-code';
 import { Button } from '../ui/button';
 import ArtifactKindIcon from './artifact-kind-icon';
@@ -108,21 +110,6 @@ function CanvasPanel({
 
   const [previewKey, setPreviewKey] = useState(0);
 
-  const handleDownload = useCallback(() => {
-    const type =
-      artifact.kind === 'html'
-        ? 'text/html'
-        : artifact.kind === 'document'
-        ? 'text/markdown'
-        : 'text/plain';
-    const url = URL.createObjectURL(new Blob([content], { type }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = getArtifactFilename(artifact);
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }, [artifact, content]);
-
   const label = ARTIFACT_KIND_LABELS[artifact.kind];
 
   return (
@@ -143,7 +130,7 @@ function CanvasPanel({
                 <span className='animate-pulse'>Writing…</span>
               </>
             ) : artifact.status === 'stopped' ? (
-              'Generation stopped'
+              artifactStopLabel(artifact.stopReason)
             ) : (
               `${label}${artifact.language ? ` · ${artifact.language}` : ''}`
             )}
@@ -196,18 +183,7 @@ function CanvasPanel({
             <>
               {!isStreaming && content && <Copy text={content} className='size-8' />}
 
-              <Tooltip content='Download'>
-                <Button
-                  size='icon'
-                  variant='ghost'
-                  aria-label='Download'
-                  className='size-8 text-gray-700'
-                  onClick={handleDownload}
-                  disabled={isStreaming}
-                >
-                  <Download />
-                </Button>
-              </Tooltip>
+              <ArtifactDownload artifact={artifact} content={content} disabled={isStreaming} />
             </>
           )}
           {onToggle && (
@@ -361,44 +337,5 @@ function CodeView({
         numbered
       />
     </div>
-  );
-}
-
-/**
- * Sandboxed without `allow-same-origin`, so the generated page cannot reach
- * the host app (DOM, cookies, storage) while scripts still run normally.
- */
-const IFRAME_SANDBOX =
-  'allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads';
-
-/**
- * Storage APIs throw in an opaque-origin sandbox. Generated games commonly
- * save high scores to localStorage, so provide an in-memory fallback.
- */
-const STORAGE_SHIM = `<script>(function(){function m(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){var k=Object.keys(d);return i<k.length?k[i]:null},get length(){return Object.keys(d).length}}}['localStorage','sessionStorage'].forEach(function(n){try{var s=window[n];s.setItem('__t','1');s.removeItem('__t')}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(_){}}})})();</script>`;
-
-function withSandboxShims(html: string) {
-  // Insert as early as possible without breaking the doctype (quirks mode).
-  const anchor =
-    /<head(\s[^>]*)?>/i.exec(html) ??
-    /<html(\s[^>]*)?>/i.exec(html) ??
-    /<!doctype[^>]*>/i.exec(html);
-
-  if (!anchor) return STORAGE_SHIM + html;
-  const index = anchor.index + anchor[0].length;
-  return html.slice(0, index) + STORAGE_SHIM + html.slice(index);
-}
-
-function HtmlPreview({ html, title }: { html: string; title: string }) {
-  const srcDoc = useMemo(() => withSandboxShims(html), [html]);
-
-  return (
-    <iframe
-      title={title}
-      srcDoc={srcDoc}
-      sandbox={IFRAME_SANDBOX}
-      allow='fullscreen; clipboard-write; autoplay'
-      className='size-full border-0 bg-white'
-    />
   );
 }

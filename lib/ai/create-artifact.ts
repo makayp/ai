@@ -12,6 +12,8 @@ import { generationOptions, type Effort } from './models';
 import {
   ARTIFACT_KINDS,
   ArtifactStreamEvent,
+  type ArtifactStopReason,
+  artifactStopLabel,
   ArtifactToolResult,
   cleanArtifactContent,
 } from './artifacts';
@@ -69,6 +71,7 @@ export const createArtifact = ({ dataStream, model, history, effort, timeZone }:
 
       let content = '';
       let providerError: unknown;
+      let stopReason: ArtifactStopReason | undefined;
       try {
         const result = streamText({
           model,
@@ -101,17 +104,24 @@ export const createArtifact = ({ dataStream, model, history, effort, timeZone }:
 
         if (abortSignal?.aborted) throw abortSignal.reason;
         const finish = await result.finishReason;
+        if (finish === 'length' || finish === 'content-filter' || finish === 'interrupted') {
+          stopReason = finish;
+        }
         if (!content.trim() || finish !== 'stop') {
           throw new Error('Incomplete artifact');
         }
       } catch (error) {
-        writeEvent(dataStream, { type: 'artifact-stop', id });
+        writeEvent(dataStream, { type: 'artifact-stop', id, stopReason });
         if (abortSignal?.aborted) throw error;
         const failure = toolFailure('Canvas generation', 'artifact_failed', timeZone, providerError ?? error);
+        if (stopReason) {
+          failure.reason = stopReason;
+          failure.message = artifactStopLabel(stopReason) + '. Do not retry this turn.';
+        }
         if (!content.trim()) return failure;
         return {
           ...failure, id, title, kind, language: normalizedLanguage,
-          status: 'stopped', content: cleanArtifactContent(content),
+          status: 'stopped', stopReason, content: cleanArtifactContent(content),
           message: failure.message + ' An incomplete draft was preserved. Mention that it is unfinished.',
         };
       }
@@ -125,7 +135,7 @@ export const createArtifact = ({ dataStream, model, history, effort, timeZone }:
         language: normalizedLanguage,
         content: cleanArtifactContent(content),
         message:
-          'The artifact was generated and is now displayed to the user in the canvas. Do not repeat its content; briefly summarize what was created.',
+          'The artifact is available in chat and can be opened in the canvas. Do not repeat its content; briefly summarize what was created.',
       };
     },
   });

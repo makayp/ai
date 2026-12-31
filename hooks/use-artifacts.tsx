@@ -27,6 +27,8 @@ export type ArtifactStore = ReturnType<typeof createArtifactStore>;
  */
 export function createArtifactStore() {
   let state: ArtifactState = { artifacts: {}, activeId: null };
+  // A user action always takes priority over the one automatic expansion.
+  let awaitingOverflow: string | null = null;
   const listeners = new Set<() => void>();
 
   const setState = (updater: (prev: ArtifactState) => ArtifactState) => {
@@ -63,8 +65,7 @@ export function createArtifactStore() {
               content: '',
               status: 'streaming',
             };
-            // Automatically open newly started artifacts in the canvas.
-            activeId = event.id;
+            awaitingOverflow = event.id;
             continue;
           }
 
@@ -78,7 +79,7 @@ export function createArtifactStore() {
             };
           } else if (event.type === 'artifact-stop') {
             if (artifact.content.trim()) {
-              artifacts[event.id] = { ...artifact, status: 'stopped' };
+              artifacts[event.id] = { ...artifact, status: 'stopped', stopReason: event.stopReason };
             } else {
               delete artifacts[event.id];
               if (activeId === event.id) activeId = null;
@@ -92,10 +93,17 @@ export function createArtifactStore() {
       });
     },
 
+    openOnOverflow(id: string) {
+      if (awaitingOverflow !== id || state.artifacts[id]?.status !== 'streaming') return;
+      awaitingOverflow = null;
+      setState(prev => ({ ...prev, activeId: id }));
+    },
+
     /** Opens an artifact, inserting it first if it is not known yet. */
     open(id: string, fallback?: Artifact) {
       setState((prev) => {
         if (!prev.artifacts[id] && !fallback) return prev;
+        awaitingOverflow = null;
         return {
           artifacts: prev.artifacts[id]
             ? prev.artifacts
@@ -106,6 +114,7 @@ export function createArtifactStore() {
     },
 
     close() {
+      awaitingOverflow = null;
       setState((prev) =>
         prev.activeId === null ? prev : { ...prev, activeId: null }
       );

@@ -89,3 +89,34 @@ test('truncated streams fail after preserving the text already delivered', async
   assert.equal((await reader.read()).value?.type,'text-delta');
   await assert.rejects(reader.read(), /failed/);
 });
+
+test('a provider cutoff preserves the draft and its cause without retrying', async () => {
+  for (const reason of ['length', 'interrupted', 'content-filter'] as const) {
+    const model = new MockLanguageModelV4({ doStream: { stream: convertArrayToReadableStream([
+      { type: 'text-start', id: '1' },
+      { type: 'text-delta', id: '1', delta: '<path d="M' },
+      { type: 'text-end', id: '1' },
+      { type: 'finish', finishReason: { unified: reason, raw: reason }, usage: {
+        inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 8, text: 5, reasoning: 3 },
+      } },
+    ]) } });
+    const events: unknown[] = [];
+    const canvas = createArtifact({
+      dataStream: { write: e => events.push(e), merge() {}, onError: undefined },
+      model, history: [], effort: 'high',
+    });
+    const result = await canvas.execute!(
+      { title: 'Shop', kind: 'html', language: null, instructions: 'Create a shop' },
+      { toolCallId: '1', messages: [], context: {} }
+    );
+    assert.ok('content' in result && result.content === '<path d="M');
+    assert.equal(result.stopReason, reason);
+    assert.equal(result.status, 'stopped');
+    if (reason === 'length') assert.match(result.message, /Output limit reached/);
+    assert.deepEqual(events.at(-1), {
+      type: 'data-artifact', transient: true, data: { type: 'artifact-stop', id: '1', stopReason: reason },
+    });
+    assert.equal(model.doStreamCalls.length, 1);
+  }
+});
