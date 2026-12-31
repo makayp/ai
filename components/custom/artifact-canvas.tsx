@@ -26,6 +26,7 @@ import { Button } from '../ui/button';
 import ArtifactKindIcon from './artifact-kind-icon';
 import Copy from './copy';
 import Markdown from './markdown';
+import ResizableCanvas from './resizable-canvas';
 import Tooltip from './tooltip';
 
 type View = 'preview' | 'code';
@@ -62,7 +63,7 @@ export default function ArtifactCanvas() {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            className='fixed inset-0 z-50 flex flex-col bg-background'
+            className='fixed inset-0 z-50 flex flex-col bg-background [container-type:inline-size] md:hidden'
           >
             <CanvasPanel
               key={artifact.id}
@@ -71,22 +72,13 @@ export default function ArtifactCanvas() {
             />
           </motion.aside>
         ) : (
-          <motion.aside
-            key='artifact-canvas'
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: '55%', opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 32 }}
-            className='h-full shrink-0 overflow-hidden border-l bg-background'
-          >
-            <div className='flex h-full min-w-[360px] flex-col'>
-              <CanvasPanel
-                key={artifact.id}
-                artifact={artifact}
-                onClose={store.close}
-              />
-            </div>
-          </motion.aside>
+          <ResizableCanvas key='artifact-canvas'>
+            <CanvasPanel
+              key={artifact.id}
+              artifact={artifact}
+              onClose={store.close}
+            />
+          </ResizableCanvas>
         ))}
     </AnimatePresence>
   );
@@ -135,8 +127,8 @@ function CanvasPanel({
 
   return (
     <>
-      <header className='flex h-14 shrink-0 items-center gap-3 border-b px-3 md:px-4'>
-        <div className='flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground/70'>
+      <header className='flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 [@container(min-width:540px)]:gap-3 [@container(min-width:540px)]:px-4'>
+        <div className='hidden size-8 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground/70 [@container(min-width:400px)]:flex'>
           <ArtifactKindIcon kind={artifact.kind} className='size-4' />
         </div>
 
@@ -172,7 +164,7 @@ function CanvasPanel({
                 }
               >
                 <Eye />
-                <span className='hidden sm:inline'>Preview</span>
+                <span className='hidden [@container(min-width:540px)]:inline'>Preview</span>
               </ViewToggleButton>
               <ViewToggleButton
                 active={view === 'code'}
@@ -181,7 +173,7 @@ function CanvasPanel({
                 tooltip='Code'
               >
                 <CodeXml />
-                <span className='hidden sm:inline'>Code</span>
+                <span className='hidden [@container(min-width:540px)]:inline'>Code</span>
               </ViewToggleButton>
             </div>
           )}
@@ -272,6 +264,7 @@ function ViewToggleButton({
     <Tooltip content={tooltip}>
       <button
         type='button'
+        aria-label={tooltip}
         onClick={onClick}
         disabled={disabled}
         aria-pressed={active}

@@ -8,11 +8,13 @@ Use the reasoning menu to choose Instant, Low (default), Medium or High. The sel
 
 ## Local chat history
 
-AIPro saves conversations in IndexedDB in the current browser profile. Use the history icon beside AIPRO to search titles, reopen a conversation or delete it. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.
+AIPro saves conversations in IndexedDB in the current browser profile. Use the sidebar button beside AIPRO to search titles, reopen a conversation or delete it. History docks on desktop and opens as a drawer on narrower screens. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.
 
 Consecutive reasoning paragraphs share one collapsible summary. Its heading follows the latest complete title while streaming and returns to “Reasoning summary” when the section ends. The first section opens automatically and collapses when it ends. Sections after answer text or an artifact start collapsed. Each can be toggled independently during streaming or when reopening the chat. Summaries are excluded from follow-up requests.
 
 After reopening a chat, select an artifact card to view its saved content. A new chat starts separately. Drafts use local storage. Closing a chat during generation stops the request and preserves the latest available partial response. Abrupt browser exits may lose the last streaming changes.
+
+Drag the divider between chat and canvas, or focus it and use the left and right arrow keys. Double-click or press Enter to restore the 55% canvas width. The browser remembers the desktop sidebar and split preferences. On phones, the canvas opens full screen.
 
 History is not synced between devices. Anyone using the same browser profile can see it. Clearing site data removes saved conversations and drafts. Sending a message still sends its conversation context to the configured AI service. File attachments retain their existing upload URLs, and deleting a conversation does not delete previously uploaded files.
 

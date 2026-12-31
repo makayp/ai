@@ -28,9 +28,10 @@ const transport = new DefaultChatTransport({
 type ChatProps = {
   id: string;
   initialMessages: UIMessage[];
+  onOpenHistory?: () => void;
 };
 
-export default function Chat({ id, initialMessages }: ChatProps) {
+export default function Chat({ id, initialMessages, onOpenHistory }: ChatProps) {
   const artifactStore = useCreateArtifactStore();
   const { effort, select } = useReasoning();
   const [input, setInput] = useState('');
@@ -153,7 +154,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
 
   return (
     <ArtifactProvider store={artifactStore}>
-      <div className='flex h-dvh w-full'>
+      <div className='flex h-dvh min-w-0 flex-1'>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -164,7 +165,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           onDrop={handleDrop}
           className='relative flex flex-col h-full flex-1 min-w-0 pb-4'
         >
-          <ChatHeader messages={messages} />
+          <ChatHeader onOpenHistory={onOpenHistory} />
 
           <Messages
             chatId={id}
