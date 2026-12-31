@@ -35,6 +35,8 @@ export type ArtifactStreamEvent =
 
 /** Shape of the `createArtifact` tool result stored in the message parts. */
 export type ArtifactToolResult = {
+  /** Partial content restored after the user stopped generation. */
+  status?: 'stopped' | 'complete';
   id: string;
   title: string;
   kind: ArtifactKind;

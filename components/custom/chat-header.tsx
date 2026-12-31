@@ -1,13 +1,14 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useChatHistory } from '@/hooks/use-chat-history';
+import ChatHistory from './chat-history';
 import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { Message } from 'ai';
 
 export default function ChatHeader({ messages }: { messages: Message[] }) {
-  const router = useRouter();
+  const { newChat } = useChatHistory();
   return (
     <header
       className={cn(
@@ -17,17 +18,17 @@ export default function ChatHeader({ messages }: { messages: Message[] }) {
         }
       )}
     >
-      <h1 className='text-foreground/80 text-lg font-bold tracking-wider'>
-        AIPRO
-      </h1>
+      <div className='-ml-2 flex items-center gap-2'>
+        <ChatHistory />
+        <h1 className='text-foreground/80 text-lg font-bold tracking-wider'>
+          AIPRO
+        </h1>
+      </div>
 
       <Button
         variant='outline'
         className='shadow-none px-3 rounded-3xl'
-        onClick={() => {
-          router.push('/');
-          router.refresh();
-        }}
+        onClick={newChat}
       >
         <Plus className='size-4' />
         <span>New chat</span>

@@ -1,5 +1,15 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Local chat history
+
+AIPro saves conversations in IndexedDB in the current browser profile. Use the history icon beside AIPRO to search titles, reopen a conversation or delete it. A saved chat URL only opens in the same browser profile and origin. For example, localhost and 127.0.0.1 have separate histories.
+
+After reopening a chat, select an artifact card to view its saved content. A new chat starts separately. Drafts use local storage. Closing a chat during generation stops the request and preserves the latest available partial response. Abrupt browser exits may lose the last streaming changes.
+
+History is not synced between devices. Anyone using the same browser profile can see it. Clearing site data removes saved conversations and drafts. Sending a message still sends its conversation context to the configured AI service. File attachments retain their existing upload URLs, and deleting a conversation does not delete previously uploaded files.
+
+Run `npm test` for the storage regression tests.
+
 ## Getting Started
 
 First, run the development server:

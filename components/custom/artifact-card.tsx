@@ -27,10 +27,11 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
   const store = useArtifactStore();
   const { toolCallId } = toolInvocation;
   const args = (toolInvocation.args ?? {}) as Partial<ArtifactToolArgs>;
-  const result =
+  const saved =
     toolInvocation.state === 'result'
       ? (toolInvocation.result as ArtifactToolResult | undefined)
       : undefined;
+  const result = typeof saved?.content === 'string' ? saved : undefined;
 
   const live = useArtifactSelector((state) => state.artifacts[toolCallId]);
   const isActive = useArtifactSelector(
@@ -42,7 +43,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
   const language = result?.language ?? live?.language ?? null;
 
   let status: ArtifactStatus;
-  if (result) status = 'complete';
+  if (result) status = result.status ?? 'complete';
   else if (live) status = live.status;
   else status = isLoading ? 'streaming' : 'stopped';
 
@@ -68,7 +69,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
         kind: result.kind,
         language: result.language,
         content: result.content,
-        status: 'complete',
+        status: result.status ?? 'complete',
       }
     );
   };

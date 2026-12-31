@@ -30,9 +30,10 @@ import Tooltip from './tooltip';
 import { Toggle } from '../ui/toggle';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useScrollToBottom } from '@/hooks/use-scroll-to-bottom';
-import { useLocalStorage } from 'usehooks-ts';
+import { draftKey } from '@/hooks/use-chat-history';
 
 type ChatInputProps = {
+  draftId: string | null;
   inputValue: string;
   setInput: (value: string) => void;
   status: UseChatHelpers['status'];
@@ -46,6 +47,7 @@ type ChatInputProps = {
 };
 
 function ChatInput({
+  draftId,
   inputValue,
   setInput,
   status,
@@ -62,10 +64,7 @@ function ChatInput({
 
   const isMobile = useIsMobile();
   const { isAtBottom, scrollToBottom } = useScrollToBottom();
-  const [localStorageInput, setLocalStorageInput] = useLocalStorage(
-    'input',
-    ''
-  );
+  const initialDraft = useRef(draftKey(draftId));
 
   const adjustHeight = () => {
     if (textareaRef.current) {
@@ -77,25 +76,36 @@ function ChatInput({
   };
 
   useEffect(() => {
-    if (textareaRef.current) {
-      const currentValue = textareaRef.current.value;
-      const newValue = currentValue || localStorageInput || '';
-      setInput(newValue);
-      adjustHeight();
+    try {
+      const stored = localStorage.getItem(initialDraft.current);
+      if (!stored) return;
+      const value: unknown = JSON.parse(stored);
+      if (typeof value === 'string') setInput(value);
+    } catch {
+      // Private browsing or a malformed draft should not block chat.
     }
-    // Only run once after hydration
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [setInput]);
 
   useEffect(() => {
-    setLocalStorageInput(inputValue);
-    if (textareaRef.current) {
-      adjustHeight();
+    adjustHeight();
+  }, [inputValue]);
+
+  const rememberDraft = useCallback((value: string) => {
+    try {
+      const key = draftKey(draftId);
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
+    } catch {
+      // Drafts are optional.
     }
-  }, [inputValue, setLocalStorageInput]);
+  }, [draftId]);
 
   useEffect(() => {
     const callback = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, button, dialog, [contenteditable]')
+      ) return;
       if (
         textareaRef.current &&
         textareaRef.current !== document.activeElement
@@ -129,6 +139,7 @@ function ChatInput({
 
   const handleInputChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(event.target.value);
+    rememberDraft(event.target.value);
   };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -162,6 +173,7 @@ function ChatInput({
     });
 
     setInput('');
+    rememberDraft('');
     setAttachments([]);
 
     if (!isMobile) {
@@ -170,6 +182,7 @@ function ChatInput({
   }, [
     attachments,
     handleSubmit,
+    rememberDraft,
     inputValue,
     isMobile,
     setAttachments,

@@ -2,6 +2,8 @@
 
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
+import { usePersistChat } from '@/hooks/use-chat-history';
+import { snapshotMessages } from '@/lib/chat-history';
 import { MAX_ATTACHMENTS } from '@/lib/config';
 import { generateRandomUUID, processFiles, uploadFile } from '@/lib/utils';
 import { Message, useChat } from '@ai-sdk/react';
@@ -21,8 +23,8 @@ type ChatProps = {
 };
 
 export default function Chat({ id, initialMessages }: ChatProps) {
+  const artifactStore = useCreateArtifactStore();
   const {
-    id: chatId,
     messages,
     handleSubmit,
     input,
@@ -34,10 +36,14 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     error,
     data,
   } = useChat({
-    id,
+    // useChat generates a unique SWR key on each mount. Late deltas from a
+    // previous visit never take precedence over the stored conversation.
     initialMessages,
     maxSteps: 5,
-    sendExtraMessageFields: true,
+    experimental_prepareRequestBody: ({ messages }) => ({
+      id,
+      messages: snapshotMessages(messages, artifactStore.getState().artifacts),
+    }),
     generateId: generateRandomUUID,
     // Batch rapid stream updates (chat text and artifact deltas) per frame.
     experimental_throttle: 50,
@@ -47,7 +53,6 @@ export default function Chat({ id, initialMessages }: ChatProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [attachments, setAttachments] = useState<Array<Attachment>>([]);
 
-  const artifactStore = useCreateArtifactStore();
   const processedDataCount = useRef(0);
 
   // Forward new artifact events from the data stream into the artifact store.
@@ -62,6 +67,8 @@ export default function Chat({ id, initialMessages }: ChatProps) {
     processedDataCount.current = data.length;
     artifactStore.applyEvents(events);
   }, [data, artifactStore]);
+
+  usePersistChat(id, messages, status === 'streaming', data, artifactStore, stop);
 
   const handleStop = useCallback(() => {
     stop();
@@ -162,7 +169,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           <ChatHeader messages={messages} />
 
           <Messages
-            chatId={chatId}
+            chatId={id}
             append={append}
             messages={messages}
             status={status}
@@ -171,6 +178,7 @@ export default function Chat({ id, initialMessages }: ChatProps) {
           />
 
           <ChatInput
+            draftId={messages.length ? id : null}
             append={append}
             inputValue={input}
             setInput={setInput}
