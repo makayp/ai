@@ -3,7 +3,7 @@
 import { ArtifactProvider, useCreateArtifactStore } from '@/hooks/use-artifacts';
 import { isArtifactStreamEvent } from '@/lib/ai/artifacts';
 import { usePersistChat } from '@/hooks/use-chat-history';
-import { readReference } from '@/lib/local-images';
+import { hasDraggedImage, readReference } from '@/lib/local-images';
 import { transport } from '@/lib/ai/chat-transport';
 import { useReasoning } from './reasoning-menu';
 import { MAX_ATTACHMENTS } from '@/lib/config';
@@ -162,31 +162,43 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
     [attachments.length, imageMode, uploadQueue.length]
   );
 
-  const handleDrop = useCallback(
-    (event: DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      const files = Array.from(event.dataTransfer.files);
-      uploadFiles(files);
-    },
-    [uploadFiles]
-  );
-
   if (!visible) return null;
+
+  const busy = status === 'streaming' || status === 'submitted';
+  const canDrop = !busy && !uploadQueue.length && attachments.length < (imageMode ? 1 : MAX_ATTACHMENTS);
+
+  function handleDrag(event: DragEvent<HTMLDivElement>) {
+    const transfer = event.dataTransfer;
+    const files = transfer.types.includes('Files');
+    // Don't let a dropped file navigate away. Leave native text editing alone.
+    if (files) {
+      event.preventDefault();
+      if (!canDrop) transfer.dropEffect = 'none';
+    }
+    setIsDragging(files && canDrop && hasDraggedImage(transfer.items));
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    setIsDragging(false);
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    if (canDrop) void uploadFiles(Array.from(event.dataTransfer.files));
+  }
 
   const home = !messages.length;
   return (
     <ArtifactProvider store={artifactStore}>
-      <ImageProvider messages={messages} attach={attachImage} busy={status === 'streaming' || status === 'submitted'}>
+      <ImageProvider messages={messages} attach={attachImage} busy={busy}>
         {/* Keep the header mounted across routes while the visible chat owns its menu. */}
         {artifactSlot && createPortal(<ArtifactMenu chatId={id} messages={messages} />, artifactSlot)}
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
+          onDragEnter={handleDrag}
+          onDragOver={handleDrag}
+          onDragLeave={event => {
+            if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+            setIsDragging(false);
           }}
-          onDragEnter={() => setIsDragging(true)}
-          onDragLeave={() => setIsDragging(false)}
+          onDragEnd={() => setIsDragging(false)}
           onDrop={handleDrop}
           className='contents'
         >
@@ -233,10 +245,11 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
               />
             </Overview>
           </div>
-          {isDragging && (
-            <div className='relative col-start-1 row-span-2 row-start-1 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
+          {canDrop && isDragging && (
+            <div className='pointer-events-none relative col-start-1 row-span-2 row-start-1 flex flex-col text-lg items-center justify-center gap-2 bg-background/90 text-foreground rounded-md z-50 border border-dashed border-primary/70'>
               <Upload className='size-8' />
-              Drop files here to add them to the chat
+              {imageMode ? 'Drop a reference image here' : 'Drop images here'}
+              <span className='text-sm text-muted-foreground'>JPEG, PNG or WebP · Up to 5 MB each</span>
             </div>
           )}
         </div>

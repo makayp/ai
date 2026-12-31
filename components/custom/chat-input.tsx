@@ -3,7 +3,7 @@
 import { chatTasks, type ChatTask } from '@/lib/ai/chat-task';
 import { TaskIcon } from './chat-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { MAX_ATTACHMENTS } from '@/lib/config';
+import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENTS } from '@/lib/config';
 import type { ChatStatus } from 'ai';
 import type { Effort } from '@/lib/ai/models';
 import type { Attachment } from '@/lib/ai/messages';
@@ -261,7 +261,7 @@ function ChatInput({
               className='fixed -top-4 -left-4 size-0.5 opacity-0 pointer-events-none'
               ref={fileInputRef}
               multiple
-              accept='image/jpeg,image/png,image/webp'
+              accept={ALLOWED_ATTACHMENT_TYPES.join(',')}
               onChange={handleFileChange}
             />
 
@@ -310,9 +310,9 @@ function ChatInput({
                   content={
                     isLoading
                       ? 'Wait for the reply to finish'
-                      : attachments.length >= MAX_ATTACHMENTS
+                      : attachments.length >= (imageMode ? 1 : MAX_ATTACHMENTS)
                       ? 'Limit reached'
-                      : 'Add files'
+                      : 'Add images'
                   }
                 >
                   <Button

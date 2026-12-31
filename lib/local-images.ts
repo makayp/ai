@@ -1,4 +1,13 @@
 import type { UIMessage } from 'ai';
+import { ALLOWED_ATTACHMENT_TYPES } from './config';
+
+// During dragover the browser exposes item metadata, not the files themselves.
+// A text or URI item may point to an image without carrying any image bytes.
+export function hasDraggedImage(items: ArrayLike<Pick<DataTransferItem, 'kind' | 'type'>>) {
+  return Array.from(items).some(item =>
+    item.kind === 'file' && ALLOWED_ATTACHMENT_TYPES.includes(item.type)
+  );
+}
 
 export function imageDataUrl(file: Blob) {
   return new Promise<string>((resolve, reject) => {
