@@ -32,9 +32,14 @@ export function ImageProvider({ messages, busy, attach, children }: Omit<Gallery
   return <GalleryContext.Provider value={value}>{children}</GalleryContext.Provider>;
 }
 
-function useImage(id: string) {
+export function useImageGallery() {
   const gallery = useContext(GalleryContext);
   if (!gallery) throw new Error('Missing image gallery');
+  return gallery;
+}
+
+function useImage(id: string) {
+  const gallery = useImageGallery();
   const image = gallery.images.get(id);
   const versions = Array.from(gallery.images.values()).filter(item => item.series === image?.series);
   return { ...gallery, image, versions, index: versions.findIndex(item => item.id === id) };
@@ -62,7 +67,7 @@ export function InlineImage({ id, actionsEnabled }: { id: string; actionsEnabled
   const { image } = useImage(id);
   if (!image) return null;
   return (
-    <figure className={cn(inlineFrame, 'group/photo')}>
+    <figure id={`artifact-${id}`} className={cn(inlineFrame, 'group/photo scroll-mt-14')}>
       <button
         type='button'
         aria-label='Open image in canvas'

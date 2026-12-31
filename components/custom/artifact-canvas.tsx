@@ -158,7 +158,6 @@ function CanvasPanel({
                 }
               >
                 <Eye />
-                <span className='hidden [@container(min-width:540px)]:inline'>Preview</span>
               </ViewToggleButton>
               <ViewToggleButton
                 active={view === 'code'}
@@ -167,7 +166,6 @@ function CanvasPanel({
                 tooltip='Code'
               >
                 <CodeXml />
-                <span className='hidden [@container(min-width:540px)]:inline'>Code</span>
               </ViewToggleButton>
             </div>
           )}
@@ -266,7 +264,7 @@ function ViewToggleButton({
         disabled={disabled}
         aria-pressed={active}
         className={cn(
-          'flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5',
+          'flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5',
           { 'bg-background text-foreground shadow-sm': active }
         )}
       >

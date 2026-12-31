@@ -15,14 +15,17 @@ import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ImageProvider } from './image-artifact';
 import type { ImageArtifact } from '@/lib/ai/image-artifacts';
+import { createPortal } from 'react-dom';
+import ArtifactMenu from './artifact-menu';
 import ArtifactCanvas from './artifact-canvas';
 import ChatInput from './chat-input';
 import type { StoredChat } from '@/lib/chat-history';
 import Messages from './messages';
 
-export default function Chat({ session, visible, onCanvasOpenChange }: {
+export default function Chat({ session, visible, artifactSlot, onCanvasOpenChange }: {
   session: StoredChat;
   visible: boolean;
+  artifactSlot: HTMLDivElement | null;
   onCanvasOpenChange: (open: boolean) => void;
 }) {
   const { id, messages: initialMessages } = session;
@@ -169,6 +172,8 @@ export default function Chat({ session, visible, onCanvasOpenChange }: {
   return (
     <ArtifactProvider store={artifactStore}>
       <ImageProvider messages={messages} attach={attachImage} busy={status === 'streaming' || status === 'submitted'}>
+        {/* Keep the header mounted across routes while the visible chat owns its menu. */}
+        {artifactSlot && createPortal(<ArtifactMenu messages={messages} />, artifactSlot)}
         <div
           onDragOver={(e) => {
             e.preventDefault();

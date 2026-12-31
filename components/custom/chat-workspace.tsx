@@ -10,6 +10,7 @@ import ChatHistory from './chat-history';
 
 export default function ChatWorkspace() {
   const { current, running } = useChatHistory();
+  const [artifactSlot, setArtifactSlot] = useState<HTMLDivElement | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const desktop = useMediaQuery('(min-width: 1024px)', { initializeWithValue: false });
   const wide = useMediaQuery('(min-width: 1280px)', { initializeWithValue: false });
@@ -34,10 +35,16 @@ export default function ChatWorkspace() {
         <ChatHistory docked={docked} onClose={() => setHistoryOpen(false)} />
       )}
       <main className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto]'>
-        <ChatHeader onOpenHistory={docked ? undefined : () => setHistoryOpen(true)} />
+        <ChatHeader artifactSlot={setArtifactSlot} onOpenHistory={docked ? undefined : () => setHistoryOpen(true)} />
         {!current && <div role='status' className='sr-only'>Loading conversation…</div>}
         {sessions.map(session => (
-          <Chat key={session.id} session={session} visible={current?.id === session.id} onCanvasOpenChange={setCanvasOpen} />
+          <Chat
+            key={session.id}
+            session={session}
+            visible={current?.id === session.id}
+            artifactSlot={artifactSlot}
+            onCanvasOpenChange={setCanvasOpen}
+          />
         ))}
       </main>
     </div>

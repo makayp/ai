@@ -121,7 +121,7 @@ function ArtifactCard({ toolInvocation, isLoading }: ArtifactCardProps) {
   const open = () => store.open(id, result && { id, title, kind, language, status, stopReason, content });
 
   return (
-    <section className='my-3 w-full max-w-md overflow-hidden rounded-2xl border bg-background shadow-sm'>
+    <section id={`artifact-${id}`} className='my-3 scroll-mt-14 w-full max-w-md overflow-hidden rounded-2xl border bg-background shadow-sm'>
       <div className='relative aspect-video min-h-44 overflow-hidden'>
         <div inert className={cn('absolute inset-0', kind === 'document' ? 'bg-background' : 'bg-neutral-50')}>
           {kind === 'html' && status === 'complete' && content ? (
