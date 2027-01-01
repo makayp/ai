@@ -15,7 +15,6 @@ const emptyReply: UIMessage = { id: 'pending', role: 'assistant', parts: [] };
 
 type MessagesProps = {
   chatId: string;
-  reasoningEnabled: boolean;
   messages: Array<UIMessage>;
   status: ChatStatus;
   error: Error | undefined;
@@ -24,7 +23,6 @@ type MessagesProps = {
 
 function Messages({
   messages,
-  reasoningEnabled,
   status,
   reload,
   chatId,
@@ -69,10 +67,8 @@ function Messages({
             return (
               <Fragment key={key}>
                 {date && showDate && (
-                  <div className='flex items-center gap-4 pb-2 pt-5 text-xs text-muted-foreground'>
-                    <span className='h-px flex-1 bg-border/70' />
+                  <div className='pb-2 pt-5 text-center text-xs text-muted-foreground'>
                     <time dateTime={day}>{formatDay(date)}</time>
-                    <span className='h-px flex-1 bg-border/70' />
                   </div>
                 )}
                 <Message
@@ -81,8 +77,6 @@ function Messages({
                   animateEntry={status === 'submitted' && index === messages.length - 1}
                   isLoading={pending && isLastMessage}
                   imageReply={imageReply}
-                  showInitialThinking={!imageReply && reasoningEnabled && pending && isLastMessage &&
-                    message.parts.every(part => part.type === 'step-start')}
                   actionsEnabled={!isLastMessage || status === 'ready'}
                   isLastMessage={isLastMessage}
                   requiresScrollPadding={!error && (isMessageSent || pending) && isLastMessage}

@@ -1,4 +1,5 @@
 import type { UIMessage, UIMessageStreamWriter } from 'ai';
+import { ARTIFACT_KINDS, isArtifactResult } from './artifacts';
 import type { Effort } from './models';
 
 // Only complete, paragraph-leading bold headings can replace the live label.
@@ -15,17 +16,27 @@ export function summaryTitle(text: string) {
 
 // Older chats and separate model calls can emit several parts for a single
 // visible section. Combine them for display without changing saved messages.
-export function assistantDisplayParts(parts: UIMessage['parts']) {
+export function assistantDisplayParts(parts: UIMessage['parts'], pending = false) {
   const result: UIMessage['parts'] = [];
   for (const part of parts) {
-    if (part.type === 'tool-createArtifact' || (part.type === 'text' && part.text.trim())) {
+    // The card has nothing to render until the tool supplies a supported kind.
+    if (part.type === 'tool-createArtifact') {
+      const input = part.input;
+      const visible = part.state === 'output-available'
+        ? isArtifactResult(part.output)
+        : part.state !== 'output-error' && input && typeof input === 'object' &&
+          'kind' in input && ARTIFACT_KINDS.some(kind => kind === input.kind);
+      if (visible) result.push(part);
+      continue;
+    }
+    if (part.type === 'tool-searchWeb' || (part.type === 'text' && part.text.trim())) {
       result.push(part);
       continue;
     }
     const summary = part.type === 'data-summary' && typeof part.data === 'string'
       ? { type: 'reasoning' as const, text: part.data, state: 'done' as const }
       : part;
-    if (summary.type !== 'reasoning') continue;
+    if (summary.type !== 'reasoning' || (!result.length && !summary.text.trim())) continue;
 
     const previous = result.at(-1);
     if (previous?.type === 'reasoning') {
@@ -38,6 +49,9 @@ export function assistantDisplayParts(parts: UIMessage['parts']) {
       result.push(summary);
     }
   }
+  // Reuse the first streaming summary's row across empty SDK parts, including
+  // text-start and hidden tool calls. The placeholder never enters history.
+  if (pending && !result.length) result.push({ type: 'reasoning', text: '', state: 'streaming' });
   return result;
 }
 

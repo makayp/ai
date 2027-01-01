@@ -11,6 +11,13 @@ export default function ChatRoute() {
   const { selectRoute } = useChatHistory();
   useLayoutEffect(() => {
     selectRoute(id ?? null);
+    if (id) return;
+    const openLink = () => {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      if (fragment.has('start') || fragment.has('prompt')) selectRoute(null);
+    };
+    window.addEventListener('hashchange', openLink);
+    return () => window.removeEventListener('hashchange', openLink);
   }, [id, selectRoute]);
   return null;
 }

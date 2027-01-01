@@ -206,7 +206,6 @@ export default function Chat({ session, visible, artifactSlot, onCanvasOpenChang
             <div data-canvas-background className='col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col'>
               <Messages
                 chatId={id}
-                reasoningEnabled={effort !== 'none'}
                 messages={messages}
                 status={status}
                 error={error}

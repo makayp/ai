@@ -1,3 +1,5 @@
+import { searchLabel, searchSources } from '../lib/ai/search/display';
+import { assistantDisplayParts, withoutSummaries } from '../lib/ai/progress';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { searchProvider } from '../lib/ai/search/providers';
@@ -66,4 +68,47 @@ test('saved conversations keep the answer and citations without provider snippet
     answer,
   ] }]);
   assert.deepEqual(message.parts, [answer]);
+});
+
+test('search status follows the tool lifecycle, including cancellation and empty results', () => {
+  assert.equal(searchLabel('input-streaming', true), 'Searching the web…');
+  assert.equal(searchLabel('input-available', true), 'Searching the web…');
+  assert.equal(searchLabel('input-available', false), 'Search interrupted');
+  assert.equal(searchLabel('output-error', true), 'Web search unavailable');
+  assert.equal(searchLabel('output-available', true, searchSources({ available: false })), 'Web search unavailable');
+  assert.equal(searchLabel('output-available', false, []), 'No sources found');
+});
+
+test('search links retain their place in saved chats without sending search data on later turns', () => {
+  const before = { type: 'reasoning' as const, text: 'Checking sources.' };
+  const after = { type: 'reasoning' as const, text: 'Comparing.' };
+  const answer = { type: 'text' as const, text: 'Here is the answer.' };
+  const sources = [
+    { title: 'Weather', url: 'https://example.org', content: 'Discard this' },
+    { title: 'Duplicate', url: 'https://example.org/' },
+    { title: '  ', url: 'https://example.com/news' },
+    { title: 'Bad URL', url: 'not a URL' },
+    { title: 'Unsafe', url: 'javascript:alert(1)' },
+    { title: 'Invalid', url: 'https://user@example.org' },
+  ];
+  const output = { available: true, sources, summary: 'Discard this' };
+  const [message] = snapshotMessages([{ id: 'a', role: 'assistant', parts: [
+    before, { type: 'tool-searchWeb', toolCallId: 's', input: query, state: 'output-available', output },
+    after, answer,
+  ] }]);
+  const display = assistantDisplayParts(message.parts);
+  assert.deepEqual(display.map(p => p.type), ['reasoning', 'tool-searchWeb', 'reasoning', 'text']);
+  const part = display[1];
+  assert.ok(part.type === 'tool-searchWeb' && part.state === 'output-available');
+  assert.deepEqual(part.input, {});
+  const links = searchSources(part.output);
+  assert.deepEqual(links, [
+    { title: 'Weather', url: 'https://example.org/' },
+    { title: 'example.com', url: 'https://example.com/news' },
+  ]);
+  assert.equal(searchLabel(part.state, true, links), 'Searched 2 sources');
+  assert.equal(searchLabel(part.state, true, links.slice(0, 1)), 'Searched 1 source');
+  assert.doesNotMatch(JSON.stringify(message), /Discard this|Winnipeg/);
+  assert.deepEqual(withoutSummaries([message])[0].parts, [answer]);
+  assert.deepEqual(snapshotMessages([message]), [message]);
 });

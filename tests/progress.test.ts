@@ -174,3 +174,43 @@ test('Instant does not emit progress parts', () => {
   assert.deepEqual(chunks, []);
   assert.equal(generationOptions('none').providerOptions.openai.reasoningSummary, undefined);
 });
+
+test('the first progress row stays visible across empty parts until the reply has content', async () => {
+  const waiting = [{ type: 'reasoning', text: '', state: 'streaming' }];
+  const updates = await readReply([
+    { type: 'start-step' },
+    { type: 'text-start', id: 'empty' },
+    { type: 'text-delta', id: 'empty', delta: '  ' },
+    { type: 'text-end', id: 'empty' },
+    { type: 'tool-input-available', toolName: 'viewImage', toolCallId: 'lookup', input: {} },
+    { type: 'tool-output-available', toolCallId: 'lookup', output: {} },
+    { type: 'finish-step' },
+    { type: 'start-step' },
+    { type: 'reasoning-start', id: 'first' },
+    { type: 'reasoning-end', id: 'first' },
+    { type: 'reasoning-start', id: 'second' },
+    { type: 'reasoning-delta', id: 'second', delta: '**Checking details**' },
+  ]);
+  assert.deepEqual(assistantDisplayParts([], true), waiting);
+  for (const update of updates.slice(0, -1)) {
+    assert.deepEqual(assistantDisplayParts(update.parts, true), waiting);
+  }
+  const parts = updates.at(-1)!.parts;
+  const display = assistantDisplayParts(parts, true);
+  assert.equal(display.length, 1);
+  assert.ok(display[0].type === 'reasoning' && display[0].text === '**Checking details**');
+  assert.deepEqual(assistantDisplayParts([{ type: 'text', text: '' }]), []);
+  assert.deepEqual(assistantDisplayParts([], false), []);
+});
+
+test('visible content replaces initial thinking without adding another progress row', () => {
+  const text = { type: 'text' as const, text: 'Hello' };
+  const search = { type: 'tool-searchWeb' as const, toolCallId: 's', state: 'input-streaming' as const };
+  const draft = { ...search, type: 'tool-createArtifact' as const, toolCallId: 'a' };
+  const card = { ...draft, input: { kind: 'document' } };
+  for (const part of [text, search, card]) {
+    assert.deepEqual(assistantDisplayParts([part], true), [part]);
+  }
+  assert.deepEqual(assistantDisplayParts([draft], true), [{ type: 'reasoning', text: '', state: 'streaming' }]);
+  assert.deepEqual(assistantDisplayParts([text, draft], true), [text]);
+});

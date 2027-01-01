@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The canvas can narrow the chat even on a wide screen. */
+[data-role="assistant"] article > .markdown {
+  container-type: inline-size;
+}
+
+@container (max-width: 40rem) {
+  [data-role="assistant"] article > .markdown > h1 {
+    font-size: 1.625rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}
+
 .chat-composer {
   border-color: #dedee3;
   box-shadow: 0 3px 10px #1c253309, 0 1px 3px #1c25330c;
@@ -13,22 +26,53 @@
   box-shadow: 0 3px 12px #1c25330a, 0 1px 4px #1c253316;
 }
 
-.image-loading-glow {
-  background:
-    radial-gradient(ellipse at 30% 32%, rgb(147 197 253 / 32%), transparent 40%),
-    radial-gradient(ellipse at 70% 42%, rgb(196 181 253 / 30%), transparent 38%),
-    radial-gradient(ellipse at 48% 75%, rgb(253 186 166 / 28%), transparent 40%);
+/* The soft color fields move independently, leaving the icon and label still. */
+.image-loading-glow::before,
+.image-loading-glow::after,
+.image-loading-glow > span {
+  content: '';
+  position: absolute;
+  width: 144%;
+  height: 144%;
+  left: -50%;
+  top: -37%;
+  background: radial-gradient(closest-side, #88b8ff85, transparent);
+}
+.image-loading-glow::after {
+  left: 6%;
+  top: -28%;
+  background: radial-gradient(closest-side, #c59bfd9c, transparent);
+}
+.image-loading-glow > span {
+  left: -22%;
+  top: 4%;
+  background: radial-gradient(closest-side, #f4cabd92, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .image-loading-glow {
-    animation: image-drift 9s ease-in-out infinite alternate;
-  }
+  .image-loading-glow > span { animation: image-peach 1.7s ease-in-out infinite alternate; }
+  .image-loading-glow::before { animation: image-blue 1.25s ease-in-out infinite alternate; }
+  .image-loading-glow::after { animation: image-violet 1.55s ease-in-out infinite alternate; }
+  .image-arrival { animation: image-fade 530ms ease-in-out both, image-settle 1.1s cubic-bezier(.2,.8,.2,1) both; }
 }
 
-@keyframes image-drift {
-  from { transform: translate(-5%, 3%) rotate(-12deg); }
-  to { transform: translate(5%, -3%) rotate(38deg); }
+@keyframes image-peach {
+  from { transform: translate(-9%, -8%); }
+  to { transform: translate(9%, 8%); }
+}
+@keyframes image-blue {
+  from { transform: translate(10%, -11%); }
+  to { transform: translate(-10%, 11%); }
+}
+@keyframes image-violet {
+  from { transform: translate(-12%, 10%); }
+  to { transform: translate(12%, -10%); }
+}
+@keyframes image-fade {
+  from { opacity: 0; }
+}
+@keyframes image-settle {
+  from { transform: scale(1.082); }
 }
 
 .history-drawer::backdrop {

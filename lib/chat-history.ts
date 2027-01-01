@@ -1,3 +1,4 @@
+import { searchSources } from './ai/search/display';
 import { restoreImages, splitImages } from './local-images';
 import type { UIMessage } from 'ai';
 import { messageText, restoreMessage } from './ai/messages';
@@ -203,8 +204,16 @@ export function snapshotMessages(
 ): UIMessage[] {
   return messages.map((message) => ({
     ...message,
-    // Save Luna's cited answer without retaining provider search snippets.
-    parts: message.parts.filter(part => part.type !== 'tool-searchWeb' && part.type !== 'tool-viewImage').map((part) => {
+    parts: message.parts.flatMap<UIMessage['parts'][number]>((part) => {
+      if (part.type === 'tool-viewImage') return [];
+      if (part.type === 'tool-searchWeb') {
+        const sources = part.state === 'output-available' ? searchSources(part.output) : undefined;
+        if (!sources) return [];
+        return {
+          type: part.type, toolCallId: part.toolCallId, input: {},
+          state: 'output-available', output: { available: true, sources },
+        };
+      }
       // A stored checkpoint is never a live stream. Keep each section where it
       // appeared, including sections between text and artifact parts.
       if (part.type === 'reasoning' && part.state === 'streaming') {

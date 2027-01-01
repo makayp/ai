@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import Tooltip from './tooltip';
 import { ReasoningMenu } from './reasoning-menu';
 import { draftKey } from '@/hooks/use-chat-history';
+import { takeLaunch } from '@/lib/ai/chat-launch';
 
 type ChatInputProps = {
   task: ChatTask | null;
@@ -76,7 +77,7 @@ function ChatInput({
     if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
   }, [attachments, imageMode, textareaRef]);
   const isMobile = useIsMobile();
-  const initialDraft = useRef(draftKey(draftId));
+  const initialized = useRef(false);
 
   useEffect(() => {
     const input = textareaRef.current;
@@ -86,15 +87,45 @@ function ChatInput({
   }, [inputValue, task, draftId, textareaRef]);
 
   useEffect(() => {
+    // Run once per composer, including React's development effect replay.
+    if (initialized.current) return;
+    initialized.current = true;
+    const url = new URL(location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (draftId === null && url.pathname === '/' && !url.searchParams.has('chat') &&
+      (fragment.has('start') || fragment.has('prompt') || url.searchParams.has('prompt'))) {
+      // Strip launch data before calling the normal send path. Do not load,
+      // submit, or delete a pre-existing home draft during this handoff.
+      const clean = new URL(url);
+      clean.searchParams.delete('prompt');
+      if (fragment.has('start') || fragment.has('prompt')) clean.hash = '';
+      window.history.replaceState(window.history.state, '', clean);
+      try {
+        const launch = takeLaunch(url, sessionStorage);
+        if (launch) {
+          if (launch.send) {
+            // useChat stops pending requests during Strict Mode's first cleanup.
+            // Wait for its subscription to settle, without a timer or retry.
+            queueMicrotask(() => {
+              if (textareaRef.current?.isConnected) void handleSubmit(launch.text, []);
+            });
+          } else setInput(launch.text);
+          return;
+        }
+        toast('This chat link is invalid or has expired.');
+      } catch {
+        toast('Could not open the message. Check site storage and try again.');
+      }
+    }
     try {
-      const stored = localStorage.getItem(initialDraft.current);
+      const stored = localStorage.getItem(draftKey(draftId));
       if (!stored) return;
       const value: unknown = JSON.parse(stored);
       if (typeof value === 'string') setInput(value);
     } catch {
       // Private browsing or a malformed draft should not block chat.
     }
-  }, [setInput]);
+  }, [draftId, handleSubmit, setInput, textareaRef]);
 
   const rememberDraft = useCallback((value: string) => {
     try {
@@ -300,11 +331,7 @@ function ChatInput({
               }}
             />
 
-            {/* Leave room for the Next.js developer badge on small screens. */}
-            <div className={cn(
-              'flex items-center justify-between [container-type:inline-size]',
-              process.env.NODE_ENV === 'development' && !!draftId && 'max-sm:pl-8'
-            )}>
+            <div className='flex items-center justify-between [container-type:inline-size]'>
               <div className='flex min-w-0 items-center gap-2 [@container(max-width:290px)]:gap-1'>
                 <Tooltip
                   content={

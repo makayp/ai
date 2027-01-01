@@ -1,5 +1,20 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Start a chat from the portfolio
+
+Submitting a form from a trusted origin opens a fresh AIPro chat and automatically sends its text once. Set `AIPRO_PORTFOLIO_ORIGINS` to a comma-separated list of exact portfolio origins including the scheme and any port, without paths or trailing slashes. Local `next dev` also accepts `http://127.0.0.1:3086` and `http://localhost:3086`. The portfolio must allow the browser to send the Origin header on the form POST.
+
+```html
+<form action="http://127.0.0.1:3000/start" method="post">
+  <textarea name="message" maxlength="1600" required></textarea>
+  <button type="submit">Send to AIPro</button>
+</form>
+```
+
+Use the AIPro HTTPS origin for deployment. The response is non-cacheable and stores the message in the receiving tab for a one-time launch. The `/#start=<id>` URL carries only a random ID. AIPro clears the URL and consumes the entry before submitting through the normal chat transport. Entries are accepted for 60 seconds. A reload or copied launch URL cannot repeat a send. Normal chat history, tools, reasoning settings and quotas apply.
+
+To share an editable draft, use `/#prompt=Hello%20there` with a URL-encoded prompt. The `?prompt=` form also works but sends the text to the web server. Both require Send. Existing `/chat/<id>` and legacy `?chat=<id>` conversations keep their own content.
+
 ## Model and reasoning
 
 AIPro uses Vercel AI SDK 7 with OpenAI's Responses API and `gpt-6-luna`. Use Node.js 22 or later and install the pinned dependencies with `npm ci`.

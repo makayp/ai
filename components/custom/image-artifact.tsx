@@ -12,6 +12,7 @@ import {
 import {
   createContext, type ReactNode, useContext, useMemo, useState,
 } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import Tooltip from './tooltip';
@@ -45,16 +46,17 @@ function useImage(id: string) {
   return { ...gallery, image, versions, index: versions.findIndex(item => item.id === id) };
 }
 
-const inlineFrame = 'relative my-2 w-full max-w-md';
-
-export function ImageLoadingFrame() {
+function ImageLoadingFrame({ revealing }: { revealing: boolean }) {
   return (
     <div
       role='status'
-      className={cn(inlineFrame, 'isolate grid aspect-square place-items-center overflow-hidden rounded-2xl border bg-muted/70')}
+      aria-hidden={revealing}
+      className='absolute inset-0 isolate grid place-items-center overflow-hidden rounded-2xl border bg-[#f8f8fa]'
     >
-      <div aria-hidden className='image-loading-glow absolute -inset-1/3 -z-10' />
-      <div className='flex flex-col items-center gap-3 text-sm font-medium text-foreground/65'>
+      <div aria-hidden className='image-loading-glow absolute inset-0 -z-10'>
+        <span />
+      </div>
+      <div className='flex flex-col items-center gap-3 text-sm font-medium text-[#60616a]'>
         <ImageIcon aria-hidden className='size-7' strokeWidth={1.5} />
         Creating image…
       </div>
@@ -62,25 +64,45 @@ export function ImageLoadingFrame() {
   );
 }
 
-export function InlineImage({ id, actionsEnabled }: { id: string; actionsEnabled: boolean }) {
+type ImageProps = { id: string; pending: boolean; actionsEnabled: boolean };
+
+export function InlineImage({ id, pending, actionsEnabled }: ImageProps) {
   const store = useArtifactStore();
-  const { image } = useImage(id);
-  if (!image) return null;
+  const image = useImageGallery().images.get(id);
+  // Keep the same frame through the file event and decoding. Historical images
+  // mount ready, so navigating between saved chats never replays the reveal.
+  const [phase, setPhase] = useState<'waiting' | 'revealing' | 'ready' | 'failed'>(pending ? 'waiting' : 'ready');
+  const reduceMotion = useReducedMotion();
+  if (!pending && !image) return null;
+  if (phase === 'failed') return <p className='my-2 text-sm text-muted-foreground'>Image could not be displayed.</p>;
   return (
-    <figure id={`artifact-${id}`} className={cn(inlineFrame, 'group/photo scroll-mt-14')}>
-      <button
-        type='button'
-        aria-label='Open image in canvas'
-        onClick={() => store.open(id, image)}
-        className='block w-full cursor-zoom-in overflow-hidden rounded-2xl border focus-visible:outline-offset-2'
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image.content} alt={image.title} width={816} height={816} className='block h-auto w-full' />
-        <span className='absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
-          <Maximize className='size-4' />
-        </span>
-      </button>
-      {actionsEnabled && <ImageActions id={id} inline />}
+    <figure id={`artifact-${id}`} className='group/photo relative my-2 w-full max-w-md scroll-mt-14'>
+      <div className={cn('relative', !image && 'aspect-square')}>
+        {phase !== 'ready' && <ImageLoadingFrame revealing={phase === 'revealing'} />}
+        {image && (
+          <button
+            type='button'
+            aria-label='Open image in canvas'
+            disabled={phase === 'waiting'}
+            onClick={() => store.open(id, image)}
+            className={cn(
+              'relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border focus-visible:outline-offset-2',
+              phase === 'waiting' && 'invisible'
+            )}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image.content} alt={image.title} width={816} height={816}
+              onLoad={() => { if (phase === 'waiting') setPhase(reduceMotion ? 'ready' : 'revealing'); }}
+              onError={() => setPhase('failed')}
+              onAnimationEnd={event => { if (event.animationName === 'image-settle') setPhase('ready'); }}
+              className={cn('block h-auto w-full', phase === 'revealing' && 'image-arrival')} />
+            <span className='absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 touch:opacity-100'>
+              <Maximize className='size-4' />
+            </span>
+          </button>
+        )}
+      </div>
+      {image && phase !== 'waiting' && actionsEnabled && <ImageActions id={id} inline />}
     </figure>
   );
 }
@@ -189,11 +211,7 @@ export function ImageView({ id }: { id: string }) {
           />
         </div>
       </div>
-      <div className={cn(
-        'flex flex-wrap items-center justify-center gap-x-3 border-t bg-background px-2 py-2 text-sm',
-        'touch:[&_button]:min-h-11 touch:[&_button]:min-w-11',
-        process.env.NODE_ENV === 'development' && 'max-sm:pl-14'
-      )}>
+      <div className='flex flex-wrap items-center justify-center gap-x-3 border-t bg-background px-2 py-2 text-sm touch:[&_button]:min-h-11 touch:[&_button]:min-w-11'>
         {versions.length > 1 && (
           <div className='flex items-center gap-1'>
             <Button aria-label='Previous version' variant='ghost' size='icon' disabled={index === 0} onClick={() => go(-1)}><ChevronLeft /></Button>
