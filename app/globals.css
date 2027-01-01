@@ -26,6 +26,12 @@
   box-shadow: 0 3px 12px #1c25330a, 0 1px 4px #1c253316;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .composer-action > :is(svg, span) {
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+  }
+}
+
 /* The soft color fields move independently, leaving the icon and label still. */
 .image-loading-glow::before,
 .image-loading-glow::after,

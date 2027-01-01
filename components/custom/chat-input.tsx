@@ -11,7 +11,6 @@ import {
   ImagePlus,
   ArrowUpIcon,
   Plus,
-  StopCircle,
 } from 'lucide-react';
 import React, {
   ChangeEvent,
@@ -72,6 +71,7 @@ function ChatInput({
   const editing = imageMode && attachments.length > 0;
   const formRef = useRef<HTMLFormElement>(null);
   const isLoading = status === 'streaming' || status === 'submitted';
+  const actionLabel = isLoading ? 'Stop response' : imageMode ? 'Generate image' : 'Send message';
 
   useEffect(() => {
     if (attachments.at(-1)?.imageId) textareaRef.current?.focus();
@@ -389,40 +389,34 @@ function ChatInput({
                 )}
               </div>
 
-              <div>
-                {isLoading ? (
-                  <Tooltip content='Stop response'>
-                    <Button
-                      type='button'
-                      aria-label='Stop response'
-                      size='icon'
-                      className='size-8 rounded-full bg-black text-white hover:bg-zinc-800'
-                      onClick={(event) => {
-                        event.preventDefault();
-                        stop();
-                      }}
-                    >
-                      <StopCircle size={14} />
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Tooltip content={imageMode ? 'Generate image' : 'Send message'}>
-                    <Button
-                      type='button'
-                      aria-label={imageMode ? 'Generate image' : 'Send message'}
-                      size='icon'
-                      className='size-8 rounded-full bg-blue-600 text-white hover:bg-blue-700 disabled:bg-zinc-400 disabled:opacity-100'
-                      onClick={(event) => {
-                        event.preventDefault();
-                        submitForm();
-                      }}
-                      disabled={!inputValue.trim() || uploadQueue.length > 0}
-                    >
-                      <ArrowUpIcon size={14} />
-                    </Button>
-                  </Tooltip>
-                )}
-              </div>
+              <Tooltip content={actionLabel}>
+                <Button
+                  type='button'
+                  aria-label={actionLabel}
+                  size='icon'
+                  className={cn(
+                    'composer-action relative size-8 shrink-0 rounded-full bg-blue-600 text-white',
+                    'hover:bg-blue-700 active:bg-blue-800 motion-safe:active:scale-[.92]',
+                    'touch:after:absolute touch:after:-inset-1.5 touch:after:rounded-full',
+                    'disabled:bg-zinc-400 disabled:opacity-100'
+                  )}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (isLoading) stop();
+                    else submitForm();
+                  }}
+                  disabled={!isLoading && (!inputValue.trim() || uploadQueue.length > 0)}
+                >
+                  <ArrowUpIcon
+                    aria-hidden
+                    className={cn('absolute', isLoading && 'scale-50 opacity-0')}
+                  />
+                  <span
+                    aria-hidden
+                    className={cn('absolute size-3 rounded-[3px] bg-current', !isLoading && 'scale-50 opacity-0')}
+                  />
+                </Button>
+              </Tooltip>
             </div>
           </div>
         </form>
